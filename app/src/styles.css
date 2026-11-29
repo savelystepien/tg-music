@@ -77,7 +77,7 @@ h1, h2, p { margin: 0; }
 @keyframes rise { from { opacity: 0; translate: 0 8px; } }
 
 /* ================= 外壳 ================= */
-.app { position: fixed; inset: 0; overflow: hidden; }
+.app { position: fixed; inset: 0; overflow: hidden; height: var(--app-h, auto); }
 .ambient { position: absolute; inset: 0; background: #0a0a12; overflow: hidden; }
 .blob { position: absolute; width: 62vmax; height: 62vmax; border-radius: 50%; filter: blur(90px); opacity: 0.55; will-change: transform; }
 .b1 { background: #a02c55; top: -24vmax; left: -18vmax; animation: drift1 26s ease-in-out infinite alternate; }
@@ -470,3 +470,37 @@ main::-webkit-scrollbar { display: none; }
 .privacy svg { vertical-align: -2px; margin-right: 5px; opacity: 0.8; }
 .steps { width: fit-content; margin-left: auto; margin-right: auto; }
 @media (prefers-reduced-motion: reduce) { .auth-step, .code-cell.filled, .code[data-bad] { animation: none; } }
+
+/* ================= 行内按钮、下载、管理最近播放 ================= */
+.row-btn { color: var(--text-3); position: relative; z-index: 3; min-width: 40px; }
+.row { padding-right: 2px; gap: 10px; }
+.row-btn + .row-btn { margin-left: -8px; }
+.dl-loading, .dl-ready, .dl-done { color: var(--champagne); }
+.dl-error { color: #f3a9b6; }
+.dl-ready { animation: dl-pulse 1.4s ease-in-out infinite; }
+.round.dl-ready, .round.dl-done { color: #fff; }
+.dl-ring { animation: none; }
+@keyframes dl-pulse { 50% { scale: 1.14; } }
+
+.shelf-head { min-height: 32px; margin-bottom: 14px; }
+.shelf-tools { display: flex; gap: 14px; align-items: center; }
+.shelf-head .link { min-height: 32px; font-size: 14.5px; }
+.link.armed { color: #f3a9b6; font-weight: 600; }
+.actions { align-items: center; }
+.actions .link { padding: 0 8px; }
+.card-wrap { position: relative; min-width: 0; scroll-snap-align: start; scroll-margin-left: 20px; }
+.card-wrap .card { width: 100%; height: 100%; display: block; }
+.shelf.editing .card-play { opacity: 0; }
+.shelf.editing .card-wrap { animation: rise 0.5s var(--smooth) both, wobble 0.34s ease-in-out infinite alternate; }
+.shelf.editing .card-wrap:nth-child(even) { animation-delay: 0s, -0.17s; }
+@keyframes wobble { from { rotate: -0.9deg; } to { rotate: 0.9deg; } }
+/* 角上的小叉：一枚有色玻璃圆片，只是提示，整张卡片都能点 */
+.card-x { position: absolute; top: -7px; left: -7px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; color: #fff; pointer-events: none; z-index: 4; animation: cell-pop 0.3s var(--spring);
+  background: radial-gradient(120% 78% at 50% -6%, rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0) 62%), linear-gradient(180deg, rgb(var(--tint-a) / 0.75), rgb(var(--tint-b) / 0.8));
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), inset 0 0 0 0.5px rgb(var(--tint-a) / 0.4), 0 4px 12px rgba(0, 0, 0, 0.35); }
+
+.toast { position: absolute; left: 50%; top: calc(var(--safe-t) + 14px); z-index: 60; max-width: min(88%, 420px); padding: 11px 18px; border-radius: 999px; font-size: 14px; line-height: 1.35; text-align: center; pointer-events: none;
+  translate: -50% -140%; opacity: 0; transition: translate 0.45s var(--spring), opacity 0.3s; }
+.toast.show { translate: -50% 0; opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .shelf.editing .card-wrap, .dl-ready { animation: none; } }

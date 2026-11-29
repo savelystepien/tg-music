@@ -46,6 +46,8 @@ export interface MusicSource {
   search(query: string, page?: number, platform?: string): Promise<SearchPage>
   load(track: Track, onProgress?: (ratio: number) => void): Promise<Loaded>
   lyrics(track: Track): Promise<LyricLine[] | null>
+  /** 取到整首的文件，用来保存到设备 */
+  download(track: Track, onProgress?: (ratio: number) => void): Promise<Blob>
 }
 
 export const artistText = (t: Track) => t.artists.join(' / ')

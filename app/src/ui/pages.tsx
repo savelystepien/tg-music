@@ -8,21 +8,40 @@ import { demoTracks } from '../source/mock'
 import { Cover } from './Cover'
 import { GlassTabs } from './glass'
 import { Close, Play, Search as SearchIcon, Shuffle } from './icons'
+
+/** 点第一下变成确认，三秒内再点才执行，免得手滑清空 */
+function ConfirmLink({ label, onConfirm }: { label: string; onConfirm: () => void }) {
+  const [armed, setArmed] = useState(false)
+  useEffect(() => { if (!armed) return; const t = setTimeout(() => setArmed(false), 3000); return () => clearTimeout(t) }, [armed])
+  return <button className={`link${armed ? ' armed' : ''}`} onClick={() => { if (armed) { setArmed(false); onConfirm() } else setArmed(true) }}>{armed ? '确认清空？' : label}</button>
+}
 import { TrackRow } from './TrackRow'
 
-function Shelf({ title, tracks }: { title: string; tracks: Track[] }) {
+function Shelf({ title, tracks, onRemove, onClear }: { title: string; tracks: Track[]; onRemove?: (t: Track) => void; onClear?: () => void }) {
   const play = usePlayer((s) => s.play)
+  const [editing, setEditing] = useState(false)
   if (!tracks.length) return null
   return (
-    <section className="shelf">
-      <h2>{title}</h2>
+    <section className={`shelf${editing ? ' editing' : ''}`}>
+      <div className="shelf-head">
+        <h2>{title}</h2>
+        {onRemove && (
+          <div className="shelf-tools">
+            {editing && onClear && <ConfirmLink label="全部清空" onConfirm={() => { onClear(); setEditing(false) }} />}
+            <button className="link" onClick={() => setEditing(!editing)}>{editing ? '完成' : '管理'}</button>
+          </div>
+        )}
+      </div>
       <div className="cards">
         {tracks.map((t, i) => (
-          <button key={t.id} className="card glass spot tilt rise" style={{ '--i': Math.min(i, 12) } as CSSProperties} onClick={() => play(tracks, i)}>
-            <div className="card-art"><Cover track={t} /><span className="card-play"><Play size={20} /></span></div>
-            <div className="card-title">{t.title}</div>
-            <div className="card-sub">{artistText(t)}</div>
-          </button>
+          <div key={t.id} className="card-wrap rise" style={{ '--i': Math.min(i, 12) } as CSSProperties}>
+            <button className="card glass spot tilt" onClick={() => (editing ? onRemove?.(t) : play(tracks, i))} aria-label={editing ? `移除 ${t.title}` : undefined}>
+              <div className="card-art"><Cover track={t} /><span className="card-play"><Play size={20} /></span></div>
+              <div className="card-title">{t.title}</div>
+              <div className="card-sub">{artistText(t)}</div>
+            </button>
+            {editing && <span className="card-x" aria-hidden><Close size={13} /></span>}
+          </div>
         ))}
       </div>
     </section>
@@ -46,7 +65,7 @@ export function HomePage({ demo, onSearch }: { demo: boolean; onSearch: (q?: str
           <button className="pill primary spot" onClick={() => onSearch()}><SearchIcon size={18} />去搜索</button>
         </div>
       )}
-      <Shelf title="最近播放" tracks={recents.slice(0, 12)} />
+      <Shelf title="最近播放" tracks={recents.slice(0, 12)} onRemove={(t) => useLibrary.getState().removeRecent(t.id)} onClear={() => useLibrary.getState().clearRecents()} />
       <Shelf title="我的收藏" tracks={favorites.slice(0, 12)} />
       {!!searches.length && (
         <section className="shelf">
@@ -142,10 +161,11 @@ export function LibraryPage() {
           <div className="actions">
             <button className="pill glass spot" onClick={() => { setShuffle(false); play(list, 0) }}><Play size={16} />播放</button>
             <button className="pill glass spot" onClick={() => { setShuffle(true); play(list, Math.floor(Math.random() * list.length)) }}><Shuffle size={16} />随机</button>
+            {tab === 'recent' && <ConfirmLink label="清空" onConfirm={() => useLibrary.getState().clearRecents()} />}
           </div>
         )}
       </div>
-      <div className="list" key={tab}>{list.map((t, i) => <TrackRow key={t.id} track={t} list={list} index={i} showHeart={tab === 'fav'} />)}</div>
+      <div className="list" key={tab}>{list.map((t, i) => <TrackRow key={t.id} track={t} list={list} index={i} showHeart={tab === 'fav'} onRemove={tab === 'recent' ? () => useLibrary.getState().removeRecent(t.id) : undefined} />)}</div>
       {!list.length && <div className="empty">{tab === 'fav' ? '点歌曲右侧的心形，把喜欢的歌收进这里' : '还没有播放记录'}</div>}
       <p className="hint foot">资料库只保存在这台设备上。</p>
     </div>

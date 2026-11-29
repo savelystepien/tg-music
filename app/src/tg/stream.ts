@@ -14,8 +14,11 @@ class RemoteFile {
   private done = 0
   private filling: Promise<string> | null = null
   blobUrl: string | null = null
+  blob: Blob | null = null
   readonly count: number
   onProgress?: (ratio: number) => void
+  onDownload?: (ratio: number) => void
+  get ratio() { return this.done / this.count }
 
   readonly key: string
   readonly size: number
@@ -32,7 +35,7 @@ class RemoteFile {
     let p = this.chunks.get(i)
     if (!p) {
       p = this.fetchChunk(i)
-      p.then(() => { this.done++; this.onProgress?.(this.done / this.count) }, () => this.chunks.delete(i))
+      p.then(() => { this.done++; this.onProgress?.(this.done / this.count); this.onDownload?.(this.done / this.count) }, () => this.chunks.delete(i))
       this.chunks.set(i, p)
     }
     return p
@@ -74,6 +77,7 @@ class RemoteFile {
       const parts: Uint8Array[] = []
       for (let i = 0; i < this.count; i++) parts.push(await this.chunk(i))
       const blob = new Blob(parts as BlobPart[], { type: this.mime })
+      this.blob = blob
       this.blobUrl = URL.createObjectURL(blob)
       try { await (await caches.open(CACHE)).put(cacheKey(this.key), new Response(blob, { headers: { 'Content-Type': this.mime, 'Content-Length': String(blob.size) } })) } catch { /* 存不下就算了，不影响播放 */ }
       return this.blobUrl
@@ -142,4 +146,18 @@ export async function streamUrl(key: string, size: number, mime: string, ref: Fi
     return `${import.meta.env.BASE_URL}__stream/${encodeURIComponent(key)}`
   }
   return file.fill(0)
+}
+
+/** 整首文件：正在边下边播的就等它补全，已经在本机缓存里的直接取 */
+export async function fullBlob(key: string, onProgress?: (r: number) => void): Promise<Blob> {
+  const file = open.get(key)
+  if (file) {
+    onProgress?.(file.ratio)
+    file.onDownload = onProgress
+    await file.fill(0)
+    if (file.blob) return file.blob
+  }
+  const res = await (await caches.open(CACHE)).match(cacheKey(key)).catch(() => undefined)
+  if (res) { onProgress?.(1); return res.blob() }
+  throw new Error('文件没有取全，请再试一次')
 }

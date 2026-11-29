@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { loadLibrary } from './lib/library'
+import { Toast } from './ui/DownloadButton'
 import { usePlayer } from './lib/player'
 import { setSource } from './source'
 import { gradientCover, mockSource } from './source/mock'
@@ -64,6 +65,7 @@ export default function App() {
         ]} />
       </div>
       <NowPlaying />
+      <Toast />
       {sheet && <AccountSheet onClose={() => setSheet(false)} />}
     </div>
   )

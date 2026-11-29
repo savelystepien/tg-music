@@ -6,7 +6,7 @@ import { get as idbGet, set as idbSet } from 'idb-keyval'
 import type { Api, TelegramClient } from 'telegram'
 import type { Loaded, LyricLine, MusicSource, Platform, SearchPage, Track } from '../lib/types'
 import { BOT, getClient } from './client'
-import { cachedUrl, streamUrl, type FileRef } from './stream'
+import { cachedUrl, fullBlob, streamUrl, type FileRef } from './stream'
 
 export type Quality = 'low' | 'high' | 'lossless' | 'hires'
 export const QUALITIES: { id: Quality; name: string; note: string }[] = [
@@ -217,6 +217,12 @@ export const telegramSource: MusicSource = {
       void p.finally(() => inflight.delete(key)).catch(() => {})
     }
     return p
+  },
+
+  async download(track, onProgress) {
+    const key = `${track.id}@${getQuality()}`
+    await this.load(track)
+    return fullBlob(key, onProgress)
   },
 
   async lyrics(track): Promise<LyricLine[] | null> {

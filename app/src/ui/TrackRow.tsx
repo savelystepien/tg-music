@@ -4,9 +4,10 @@ import { usePlayer } from '../lib/player'
 import type { Track } from '../lib/types'
 import { artistText } from '../lib/types'
 import { Cover } from './Cover'
-import { Heart } from './icons'
+import { DownloadButton } from './DownloadButton'
+import { Close, Heart } from './icons'
 
-export function TrackRow({ track, list, index, showHeart = true }: { track: Track; list: Track[]; index: number; showHeart?: boolean }) {
+export function TrackRow({ track, list, index, showHeart = true, onRemove }: { track: Track; list: Track[]; index: number; showHeart?: boolean; onRemove?: () => void }) {
   const active = usePlayer((s) => s.queue[s.index]?.id === track.id)
   const playing = usePlayer((s) => s.status === 'playing')
   const play = usePlayer((s) => s.play)
@@ -22,8 +23,10 @@ export function TrackRow({ track, list, index, showHeart = true }: { track: Trac
         <div className="row-title">{track.title}</div>
         <div className="row-sub">{artistText(track)}{track.album ? ` · ${track.album}` : ''}</div>
       </div>
+      <DownloadButton track={track} className="icon-btn row-btn" />
+      {onRemove && <button className="icon-btn row-btn" aria-label="从最近播放中移除" onClick={(e) => { e.stopPropagation(); onRemove() }}><Close size={17} /></button>}
       {showHeart && (
-        <button className={`icon-btn row-heart ${fav ? 'on' : ''}`} aria-label={fav ? '取消收藏' : '收藏'} onClick={(e) => { e.stopPropagation(); toggleFavorite(track) }}>
+        <button className={`icon-btn row-btn row-heart ${fav ? 'on' : ''}`} aria-label={fav ? '取消收藏' : '收藏'} onClick={(e) => { e.stopPropagation(); toggleFavorite(track) }}>
           <Heart size={20} filled={fav} />
         </button>
       )}

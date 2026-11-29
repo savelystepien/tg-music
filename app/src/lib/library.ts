@@ -11,6 +11,8 @@ interface LibraryState {
   isFavorite(id: string): boolean
   toggleFavorite(t: Track): void
   pushRecent(t: Track): void
+  removeRecent(id: string): void
+  clearRecents(): void
   pushSearch(q: string): void
   clearSearches(): void
   patchTrack(id: string, patch: Partial<Track>): void
@@ -18,6 +20,7 @@ interface LibraryState {
 
 const KEY = 'library-v1'
 // blob: 地址刷新后就失效，不落盘
+const isDemo = (t: Track) => t.id.startsWith('demo:')
 const clean = (t: Track): Track => (t.cover?.startsWith('blob:') ? { ...t, cover: undefined } : t)
 
 export const useLibrary = create<LibraryState>((set, get) => {
@@ -36,9 +39,12 @@ export const useLibrary = create<LibraryState>((set, get) => {
       save()
     },
     pushRecent(t) {
+      if (isDemo(t)) return // 演示曲目登录后放不了，不记进历史
       set((s) => ({ recents: [t, ...s.recents.filter((x) => x.id !== t.id)].slice(0, 60) }))
       save()
     },
+    removeRecent(id) { set((s) => ({ recents: s.recents.filter((x) => x.id !== id) })); save() },
+    clearRecents() { set({ recents: [] }); save() },
     pushSearch(q) {
       const v = q.trim()
       if (!v) return
@@ -55,5 +61,7 @@ export const useLibrary = create<LibraryState>((set, get) => {
 
 export async function loadLibrary() {
   const data = (await idbGet(KEY).catch(() => null)) as Partial<LibraryState> | null
-  useLibrary.setState({ ready: true, favorites: data?.favorites ?? [], recents: data?.recents ?? [], searches: data?.searches ?? [] })
+  useLibrary.setState({ ready: true, favorites: data?.favorites ?? [], recents: (data?.recents ?? []).filter((t) => !isDemo(t)), searches: data?.searches ?? [] })
 }
+
+if (import.meta.env.DEV) (window as unknown as { __lib: typeof useLibrary }).__lib = useLibrary // 只在开发时暴露，方便预览

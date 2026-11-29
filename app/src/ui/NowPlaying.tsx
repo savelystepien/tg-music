@@ -5,6 +5,7 @@ import { artistText } from '../lib/types'
 import { gradientCover } from '../source/mock'
 import { Cover } from './Cover'
 import { expandFrom, flyFrom, originRect } from './glass'
+import { DownloadButton } from './DownloadButton'
 import { Chevron, Heart, Lyrics, Next, Pause, Play, Prev, Queue, Repeat, Shuffle } from './icons'
 
 type View = 'cover' | 'lyrics' | 'queue'
@@ -130,6 +131,7 @@ export function SidePanel() {
         <button className="side-cover spot tilt" data-part="cover" aria-label="展开播放页" onClick={() => openSheet(true)}><Cover track={track} large /></button>
         <div className="meta">
           <div className="meta-text"><div className="meta-title">{track.title}</div><div className="meta-sub">{status === 'error' ? error : artistText(track)}</div></div>
+          <DownloadButton track={track} className="round" size={18} />
           <button className={`round ${fav ? 'on' : ''}`} aria-label={fav ? '取消收藏' : '收藏'} onClick={() => useLibrary.getState().toggleFavorite(track)}><Heart size={18} filled={fav} /></button>
         </div>
         <Scrubber />
@@ -227,6 +229,7 @@ export function NowPlaying() {
                 <div className="meta-title">{track.title}</div>
                 <div className="meta-sub">{status === 'error' ? error : artistText(track)}</div>
               </div>
+              <DownloadButton track={track} className="round" />
               <button className={`round ${fav ? 'on' : ''}`} aria-label={fav ? '取消收藏' : '收藏'} onClick={() => useLibrary.getState().toggleFavorite(track)}><Heart size={20} filled={fav} /></button>
             </div>
             <Scrubber />

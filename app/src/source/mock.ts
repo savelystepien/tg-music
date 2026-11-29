@@ -139,6 +139,10 @@ export const mockSource: MusicSource = {
     onProgress?.(1)
     return { url }
   },
+  async download(track, onProgress) {
+    const { url } = await this.load(track, onProgress)
+    return (await fetch(url)).blob()
+  },
   async lyrics(): Promise<LyricLine[]> {
     return LINES.map((text, i) => ({ t: 1 + i * 4.3, text }))
   },
