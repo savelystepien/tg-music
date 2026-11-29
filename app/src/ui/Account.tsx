@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { cancelLogin, configured, loginWithPhone, loginWithQr, logout, resendCode, submit, useAuth } from '../tg/client'
 import { getQuality, QUALITIES, setQuality, type Quality } from '../tg/source'
 import { expandFrom, GlassTabs, originRect } from './glass'
-import { Close } from './icons'
+import { Bubble, Close, Lock, Phone, QrIcon } from './icons'
 
 function Qr({ value }: { value: string }) {
   const svg = useMemo(() => {
@@ -17,11 +17,120 @@ function Qr({ value }: { value: string }) {
 
 const isPhone = () => matchMedia('(pointer: coarse)').matches && innerWidth < 700
 
+/** 常用地区；groups 是本地号码的分组方式，只影响显示 */
+const REGIONS: { code: string; flag: string; name: string; groups?: number[] }[] = [
+  { code: '86', flag: '🇨🇳', name: '中国大陆', groups: [3, 4, 4] },
+  { code: '852', flag: '🇭🇰', name: '中国香港', groups: [4, 4] },
+  { code: '853', flag: '🇲🇴', name: '中国澳门', groups: [4, 4] },
+  { code: '886', flag: '🇹🇼', name: '中国台湾', groups: [3, 3, 3] },
+  { code: '1', flag: '🇺🇸', name: '美国 / 加拿大', groups: [3, 3, 4] },
+  { code: '44', flag: '🇬🇧', name: '英国', groups: [4, 6] },
+  { code: '81', flag: '🇯🇵', name: '日本', groups: [2, 4, 4] },
+  { code: '82', flag: '🇰🇷', name: '韩国', groups: [2, 4, 4] },
+  { code: '65', flag: '🇸🇬', name: '新加坡', groups: [4, 4] },
+  { code: '60', flag: '🇲🇾', name: '马来西亚', groups: [2, 4, 4] },
+  { code: '66', flag: '🇹🇭', name: '泰国' },
+  { code: '84', flag: '🇻🇳', name: '越南' },
+  { code: '63', flag: '🇵🇭', name: '菲律宾' },
+  { code: '62', flag: '🇮🇩', name: '印度尼西亚' },
+  { code: '91', flag: '🇮🇳', name: '印度', groups: [5, 5] },
+  { code: '61', flag: '🇦🇺', name: '澳大利亚', groups: [3, 3, 3] },
+  { code: '64', flag: '🇳🇿', name: '新西兰' },
+  { code: '49', flag: '🇩🇪', name: '德国' },
+  { code: '33', flag: '🇫🇷', name: '法国' },
+  { code: '39', flag: '🇮🇹', name: '意大利' },
+  { code: '34', flag: '🇪🇸', name: '西班牙' },
+  { code: '31', flag: '🇳🇱', name: '荷兰' },
+  { code: '7', flag: '🇷🇺', name: '俄罗斯', groups: [3, 3, 4] },
+  { code: '380', flag: '🇺🇦', name: '乌克兰' },
+  { code: '90', flag: '🇹🇷', name: '土耳其' },
+  { code: '971', flag: '🇦🇪', name: '阿联酋' },
+  { code: '55', flag: '🇧🇷', name: '巴西' },
+]
+const group = (digits: string, groups?: number[]) => {
+  if (!groups) return digits
+  const out: string[] = []
+  let i = 0
+  for (const g of groups) { if (i >= digits.length) break; out.push(digits.slice(i, i + g)); i += g }
+  if (i < digits.length) out.push(digits.slice(i))
+  return out.join(' ')
+}
+const pretty = (full: string) => {
+  const d = full.replace(/\D/g, '')
+  const r = [...REGIONS].sort((x, y) => y.code.length - x.code.length).find((x) => d.startsWith(x.code))
+  return r ? `+${r.code} ${group(d.slice(r.code.length), r.groups)}` : `+${d}`
+}
+
+/** 区号 + 号码：区号是一枚玻璃小片，点开是系统自带的选择器；号码边输边分组 */
+function PhoneField({ region, onRegion, number, onNumber, autoFocus }: { region: string; onRegion: (c: string) => void; number: string; onNumber: (n: string) => void; autoFocus?: boolean }) {
+  const r = REGIONS.find((x) => x.code === region) ?? REGIONS[0]
+  const change = (raw: string) => {
+    // 粘贴了带区号的完整号码：自动拆开
+    if (raw.trim().startsWith('+')) {
+      const d = raw.replace(/\D/g, '')
+      const hit = [...REGIONS].sort((x, y) => y.code.length - x.code.length).find((x) => d.startsWith(x.code))
+      if (hit) { onRegion(hit.code); onNumber(d.slice(hit.code.length).slice(0, 14)); return }
+    }
+    onNumber(raw.replace(/\D/g, '').slice(0, 14))
+  }
+  return (
+    <div className="phone-field">
+      <label className="region">
+        <span className="region-flag">{r.flag}</span>
+        <span className="region-code">+{r.code}</span>
+        <svg width="10" height="6" viewBox="0 0 10 6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="m1 1 4 4 4-4" /></svg>
+        <select aria-label="国家或地区" value={r.code} onChange={(e) => onRegion(e.target.value)}>
+          {REGIONS.map((x) => <option key={x.code} value={x.code}>{x.flag} {x.name} +{x.code}</option>)}
+        </select>
+      </label>
+      <input className="phone-input" autoFocus={autoFocus} value={group(number, r.groups)} onChange={(e) => change(e.target.value)} type="tel" inputMode="tel" autoComplete="tel-national" placeholder="手机号" aria-label="手机号" />
+    </div>
+  )
+}
+
+/** 分格验证码：上面盖着一个看不见的真输入框（短信自动填充、粘贴都照常），填满自动提交 */
+function CodeBoxes({ length, value, onChange, busy, bad }: { length: number; value: string; onChange: (v: string) => void; busy: boolean; bad: number }) {
+  const [focus, setFocus] = useState(false)
+  return (
+    <div className={`code${busy ? ' busy' : ''}${focus ? ' focus' : ''}`} key={bad} data-bad={bad > 0 || undefined}>
+      {Array.from({ length }, (_, i) => (
+        <span key={i} className={`code-cell${value[i] ? ' filled' : ''}${focus && i === Math.min(value.length, length - 1) && !busy ? ' cur' : ''}`}>{value[i] ?? ''}</span>
+      ))}
+      <input autoFocus aria-label="验证码" value={value} disabled={busy} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} onChange={(e) => onChange(e.target.value.replace(/\D/g, '').slice(0, length))} type="text" inputMode="numeric" pattern="[0-9]*" autoComplete="one-time-code" maxLength={length} />
+    </div>
+  )
+}
+
+function useCountdown(until: number) {
+  const [left, setLeft] = useState(() => Math.max(0, Math.ceil((until - Date.now()) / 1000)))
+  useEffect(() => {
+    const tick = () => setLeft(Math.max(0, Math.ceil((until - Date.now()) / 1000)))
+    tick()
+    const t = setInterval(tick, 500)
+    return () => clearInterval(t)
+  }, [until])
+  return left
+}
+
+const Head = ({ icon, title, children }: { icon: React.ReactNode; title: string; children?: React.ReactNode }) => (
+  <header className="auth-head">
+    <div className="auth-badge">{icon}</div>
+    <h2>{title}</h2>
+    {children && <p className="lead">{children}</p>}
+  </header>
+)
+
 export function AccountSheet({ onClose }: { onClose: () => void }) {
-  const { step, qr, hint, error, busy, me, via } = useAuth()
+  const { step, qr, hint, error, busy, me, via, codeLen, sentTo, retryAt, canResend } = useAuth()
   const [mode, setMode] = useState<'qr' | 'phone'>(isPhone() ? 'phone' : 'qr')
-  const [phone, setPhone] = useState('+86')
+  const [region, setRegion] = useState('86')
+  const [number, setNumber] = useState('')
   const [value, setValue] = useState('')
+  const [bad, setBad] = useState(0)
+  const [show, setShow] = useState(false)
+  const [resending, setResending] = useState(false)
+  const wait = useCountdown(retryAt)
+  const back = useRef<HTMLDivElement>(null)
   const [quality, setQ] = useState<Quality>(getQuality())
   const modal = useRef<HTMLDivElement>(null)
   const closing = useRef(false)
@@ -39,7 +148,21 @@ export function AccountSheet({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     if (configured && mode === 'qr' && (step === 'out' || step === 'phone')) void loginWithQr()
   }, [mode]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { setValue('') }, [step])
+  useEffect(() => { setValue(''); setShow(false) }, [step])
+  // 验证码不对：清空重填，格子抖一下
+  useEffect(() => { if (error && step === 'code') { setValue(''); setBad((n) => n + 1) } }, [error, step])
+  // 键盘弹出时把面板顶到键盘上方；收起后把被系统推走的页面拉回原位
+  useEffect(() => {
+    const vv = window.visualViewport
+    if (!vv) return
+    const fit = () => back.current?.style.setProperty('--kb', `${Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop))}px`)
+    const home = () => setTimeout(() => { if (!(document.activeElement instanceof HTMLInputElement)) scrollTo(0, 0) }, 60)
+    fit()
+    vv.addEventListener('resize', fit)
+    vv.addEventListener('scroll', fit)
+    addEventListener('focusout', home)
+    return () => { vv.removeEventListener('resize', fit); vv.removeEventListener('scroll', fit); removeEventListener('focusout', home) }
+  }, [])
 
   const close = () => {
     if (closing.current) return
@@ -70,47 +193,64 @@ export function AccountSheet({ onClose }: { onClose: () => void }) {
       <button className="pill danger glass" onClick={() => void logout()}>退出登录</button>
       <div className="note">退出后会清除这台设备上保存的登录凭证，收藏和播放记录不受影响。</div>
     </>)
-  } else if (step === 'code' || step === 'password') {
-    const pw = step === 'password'
+  } else if (step === 'password') {
     body = (
       <form onSubmit={(e) => { e.preventDefault(); if (value) submit(value) }}>
-        <h2>{pw ? '两步验证' : '输入验证码'}</h2>
-        <p className="lead">{pw ? `你的账号开启了两步验证，请输入密码${hint ? `（提示：${hint}）` : ''}。` : via === 'app' ? '验证码不是短信：请打开手机或电脑上的 Telegram，在名为“Telegram”的官方聊天里查看，一般几秒内就到。' : '验证码已通过短信发出，国内号码有时要等一两分钟。'}</p>
-        <input className="field" autoFocus value={value} onChange={(e) => setValue(e.target.value)} type={pw ? 'password' : 'text'} inputMode={pw ? undefined : 'numeric'} autoComplete={pw ? 'current-password' : 'one-time-code'} placeholder={pw ? '密码' : '验证码'} />
-        {error && <p className="form-error">{error}</p>}
-        <button className="pill primary spot" disabled={busy || !value}>{busy ? '正在验证…' : '继续'}</button>
-        {!pw && <button type="button" className="link" onClick={() => void resendCode()}>{via === 'app' ? '没收到？改发短信' : '没收到？重新发送'}</button>}
+        <Head icon={<Lock size={28} />} title="两步验证">你的账号开启了两步验证，请输入密码。{hint && <><br />提示：{hint}</>}</Head>
+        <div className="pw-field">
+          <input autoFocus value={value} onChange={(e) => setValue(e.target.value)} type={show ? 'text' : 'password'} autoComplete="current-password" placeholder="密码" aria-label="两步验证密码" />
+          <button type="button" onClick={() => setShow(!show)}>{show ? '隐藏' : '显示'}</button>
+        </div>
+        <p className="form-error" role="alert">{error}</p>
+        <button className="pill primary spot" disabled={busy || !value}>{busy ? <><span className="spinner sm" />正在验证</> : '登录'}</button>
         <button type="button" className="link" onClick={() => pick(mode)}>重新开始</button>
+      </form>
+    )
+  } else if (step === 'code') {
+    const where = via === 'app' ? <>验证码已发到你的 <b>Telegram 应用</b>，<br />在名为“Telegram”的官方对话里。</> : via === 'sms' ? <>短信验证码已发往<br /><b>{pretty(sentTo)}</b></> : <>验证码已发往 <b>{pretty(sentTo)}</b></>
+    const type = (v: string) => { setValue(v); if (v.length === codeLen) submit(v) }
+    const again = async () => { setResending(true); await resendCode(); setResending(false) }
+    body = (
+      <form onSubmit={(e) => e.preventDefault()}>
+        <Head icon={<Bubble size={28} />} title="输入验证码">{where}</Head>
+        <CodeBoxes length={codeLen} value={value} onChange={type} busy={busy} bad={bad} />
+        <p className="form-error" role="alert">{error}</p>
+        <div className="code-foot">
+          {busy ? <span className="code-wait"><span className="spinner sm" />正在验证</span>
+            : !canResend ? <span className="code-wait">没收到？到 Telegram 应用里找找看</span>
+            : wait > 0 ? <span className="code-wait">{wait} 秒后可以{via === 'app' ? '改发短信' : '重新发送'}</span>
+            : <button type="button" className="chip" disabled={resending} onClick={() => void again()}>{resending ? '正在发送…' : via === 'app' ? '改发短信' : '重新发送'}</button>}
+        </div>
+        <button type="button" className="link" onClick={() => pick('phone')}>换一个号码</button>
       </form>
     )
   } else if (mode === 'qr') {
     body = (<>
-      <h2>扫码登录</h2>
-      <p className="lead">用手机上的 Telegram 扫描二维码，把这个播放器连接到你的账号。</p>
+      <Head icon={<QrIcon size={28} />} title="扫码登录">用手机上的 Telegram 扫描二维码，把这个播放器连接到你的账号。</Head>
       <div className="qr-wrap">{qr ? <Qr value={qr} /> : <div className="qr">{error ? <span style={{ fontSize: 14, textAlign: 'center' }}>{error}</span> : <span className="spinner" />}</div>}</div>
       <ol className="steps"><li>打开手机上的 Telegram</li><li>进入 设置 → 设备 → 连接桌面设备</li><li>对准上面的二维码</li></ol>
       {error && !qr && <button className="pill primary spot" onClick={() => void loginWithQr()}>重试</button>}
       <button className="link" onClick={() => pick('phone')}>改用手机号登录</button>
     </>)
   } else {
+    const ok = number.length >= 6
     body = (
-      <form onSubmit={(e) => { e.preventDefault(); void loginWithPhone(phone.replace(/[\s-]/g, '')) }}>
-        <h2>登录 Telegram</h2>
-        <p className="lead">输入你的 Telegram 手机号，带国际区号。</p>
-        <input className="field" autoFocus value={phone} onChange={(e) => setPhone(e.target.value)} type="tel" autoComplete="tel" placeholder="+86 138 0000 0000" />
-        {error && <p className="form-error">{error}</p>}
-        <button className="pill primary spot" disabled={busy || phone.replace(/\D/g, '').length < 7}>{busy ? '正在发送验证码…' : '获取验证码'}</button>
+      <form onSubmit={(e) => { e.preventDefault(); if (ok && !busy) void loginWithPhone(`+${region}${number}`) }}>
+        <Head icon={<Phone size={28} />} title="用手机号登录">输入注册 Telegram 时用的手机号，<br />我们会请 Telegram 给你发一个验证码。</Head>
+        <PhoneField region={region} onRegion={setRegion} number={number} onNumber={setNumber} autoFocus={!isPhone()} />
+        <p className="form-error" role="alert">{error}</p>
+        <button className="pill primary spot" disabled={busy || !ok}>{busy ? <><span className="spinner sm" />正在发送</> : '获取验证码'}</button>
         <button type="button" className="link" onClick={() => pick('qr')}>改用扫码登录</button>
       </form>
     )
   }
 
   return (
-    <div className="modal-back" onClick={close}>
+    <div className="modal-back" ref={back} onClick={close}>
       <div className="modal glass" ref={modal} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
         <div className="modal-top"><button className="round-close icon-btn" aria-label="关闭" onClick={close}><Close size={18} /></button></div>
-        {body}
-        {configured && step !== 'in' && <div className="note">登录凭证只保存在这台设备的浏览器里，不经过任何第三方服务器。本应用开源，只会和音乐 Bot 对话，不读取你的其他聊天。</div>}
+        <div className="auth-step" key={step === 'in' ? 'in' : step === 'code' || step === 'password' ? step : mode}>{body}</div>
+        {configured && step !== 'in' && <p className="privacy"><Lock size={13} />登录凭证只存在这台设备上，不经过任何第三方服务器。<br />本应用开源，只和音乐 Bot 对话，不读取你的其他聊天。</p>}
       </div>
     </div>
   )

@@ -18,9 +18,15 @@ interface AuthState {
   me: { name: string; username?: string } | null
   /** 验证码发到了哪里 */
   via: 'app' | 'sms' | ''
+  /** 验证码位数、发到的号码、最早何时可以要求重发（时间戳）、还有没有别的发送方式 */
+  codeLen: number
+  sentTo: string
+  retryAt: number
+  canResend: boolean
 }
-export const useAuth = create<AuthState>(() => ({ step: 'unknown', qr: null, hint: '', error: '', busy: false, me: null, via: '' }))
+export const useAuth = create<AuthState>(() => ({ step: 'unknown', qr: null, hint: '', error: '', busy: false, me: null, via: '', codeLen: 5, sentTo: '', retryAt: 0, canResend: false }))
 const put = (p: Partial<AuthState>) => useAuth.setState(p)
+if (import.meta.env.DEV) (window as unknown as { __auth: typeof useAuth }).__auth = useAuth // 只在开发时暴露，方便预览各个登录步骤
 
 let clientP: Promise<TelegramClient> | null = null
 export function getClient(): Promise<TelegramClient> {
@@ -107,16 +113,34 @@ export async function loginWithQr() {
 // 手机号登录分步做（不用 GramJS 的一条龙流程），这样能知道验证码发到了哪里，也能要求改发短信
 let pendingCode: { phone: string; hash: string } | null = null
 
+type Sent = { className?: string; phoneCodeHash?: string; timeout?: number; type?: { className?: string; length?: number }; nextType?: unknown }
+function noteSent(r: Sent) {
+  const cls = r.type?.className || ''
+  put({
+    via: /App/.test(cls) ? 'app' : /Sms|Call/.test(cls) ? 'sms' : '',
+    codeLen: r.type?.length || 5,
+    retryAt: Date.now() + Math.max(r.timeout || 0, 20) * 1000,
+    canResend: !!r.nextType,
+  })
+}
+
 export async function loginWithPhone(phone: string) {
   const my = ++run
   put({ busy: true, error: '' })
   try {
     const client = await getClient()
-    const sent = await client.sendCode({ apiId: API_ID, apiHash: API_HASH }, phone)
-    if (my !== run) return
-    pendingCode = { phone, hash: sent.phoneCodeHash }
-    put({ via: sent.isCodeViaApp ? 'app' : 'sms' })
     const { Api } = await import('telegram')
+    const send = () => client.invoke(new Api.auth.SendCode({ phoneNumber: phone, apiId: API_ID, apiHash: API_HASH, settings: new Api.CodeSettings({}) })) as Promise<Sent>
+    let sent: Sent
+    try { sent = await send() } catch (e) {
+      if ((e as { errorMessage?: string })?.errorMessage !== 'AUTH_RESTART') throw e
+      sent = await send()
+    }
+    if (my !== run) return
+    if (!sent.phoneCodeHash) throw new Error('Telegram 没有返回验证码信息，请重试')
+    pendingCode = { phone, hash: sent.phoneCodeHash }
+    put({ sentTo: phone })
+    noteSent(sent)
     for (;;) {
       const code = await ask('code')
       if (my !== run) return
@@ -150,12 +174,12 @@ export async function resendCode() {
   try {
     const client = await getClient()
     const { Api } = await import('telegram')
-    const r = (await client.invoke(new Api.auth.ResendCode({ phoneNumber: pendingCode.phone, phoneCodeHash: pendingCode.hash }))) as { phoneCodeHash?: string; type?: { className?: string } }
+    const r = (await client.invoke(new Api.auth.ResendCode({ phoneNumber: pendingCode.phone, phoneCodeHash: pendingCode.hash }))) as Sent
     if (r.phoneCodeHash) pendingCode.hash = r.phoneCodeHash
-    put({ via: /App/.test(r.type?.className || '') ? 'app' : 'sms' })
+    noteSent(r)
   } catch (e) {
     const m = String((e as { errorMessage?: string })?.errorMessage || (e as Error)?.message)
-    put({ error: /SEND_CODE_UNAVAILABLE/.test(m) ? 'Telegram 不提供别的发送方式，请到 Telegram 应用里查看验证码' : message(e) })
+    put({ canResend: !/SEND_CODE_UNAVAILABLE/.test(m), error: /SEND_CODE_UNAVAILABLE/.test(m) ? 'Telegram 不提供别的发送方式，请到 Telegram 应用里查看验证码' : message(e) })
   }
 }
 

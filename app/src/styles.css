@@ -406,3 +406,67 @@ main::-webkit-scrollbar { display: none; }
 .empty.error, .form-error { color: #f3a9b6; }
 .row-heart.on { color: var(--accent); }
 .field:focus { box-shadow: inset 0 0 0 1.5px rgb(var(--tint-a) / 0.8); }
+
+/* ================= 登录面板 ================= */
+.modal-back { padding-bottom: var(--kb, 0px); transition: padding-bottom 0.28s var(--smooth); }
+.modal-top { margin-bottom: -22px; position: relative; z-index: 1; }
+.auth-step { animation: step-in 0.42s var(--smooth) both; }
+@keyframes step-in { from { opacity: 0; transform: translateY(10px) scale(0.985); } }
+.auth-head { text-align: center; padding-top: 6px; }
+.auth-head h2 { font-size: 24px; letter-spacing: 0; }
+.auth-head .lead { margin: 8px 0 22px; text-wrap: balance; }
+.auth-head .lead b { color: #fff; font-weight: 600; font-variant-numeric: tabular-nums; }
+/* 顶上的徽章：一枚有色玻璃圆片，外面套一圈极淡的环 */
+.auth-badge { width: 68px; height: 68px; margin: 0 auto 16px; border-radius: 50%; display: grid; place-items: center; color: #fff; position: relative;
+  background: radial-gradient(110% 80% at 50% -8%, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0) 60%), linear-gradient(180deg, rgb(var(--tint-a) / 0.5), rgb(var(--tint-b) / 0.46));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65), inset 0 0 0 0.5px rgb(var(--tint-a) / 0.4), inset 0 -12px 18px -10px rgb(var(--tint-a) / 0.6), 0 14px 34px rgb(var(--tint-b) / 0.34); }
+.auth-badge::after { content: ''; position: absolute; inset: -9px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.09); background: rgba(255, 255, 255, 0.035); z-index: -1; }
+.auth-badge svg { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.25)); }
+
+/* 输入框统一成一条玻璃槽：比按钮暗一档、往里凹，聚焦时描一圈香槟色并透出柔光 */
+.phone-field, .pw-field { display: flex; align-items: center; height: 58px; border-radius: 999px; padding: 6px;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.26), rgba(255, 255, 255, 0.05));
+  box-shadow: inset 0 1.5px 3px rgba(0, 0, 0, 0.32), inset 0 0 0 0.5px rgba(255, 255, 255, 0.14), 0 1px 0 rgba(255, 255, 255, 0.08);
+  transition: box-shadow 0.25s; }
+.phone-field:focus-within, .pw-field:focus-within { box-shadow: inset 0 1.5px 3px rgba(0, 0, 0, 0.32), inset 0 0 0 1.5px rgb(var(--tint-a) / 0.75), 0 0 0 5px rgb(var(--tint-a) / 0.1); }
+.phone-field input, .pw-field input { flex: 1; min-width: 0; height: 100%; background: none; border: 0; outline: 0; color: #fff; font-size: 19px; font-weight: 500; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; padding: 0 14px; }
+.phone-field input::placeholder, .pw-field input::placeholder { color: rgba(255, 255, 255, 0.32); font-weight: 400; letter-spacing: 0; }
+.region { position: relative; height: 100%; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px 0 10px; border-radius: 999px; font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; flex: none; color: #fff;
+  background: radial-gradient(120% 78% at 50% -6%, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0) 62%), linear-gradient(180deg, rgba(255, 255, 255, 0.17), rgba(255, 255, 255, 0.07));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.46), inset 0 0 0 0.5px rgba(255, 255, 255, 0.2), 0 4px 12px rgba(0, 0, 0, 0.22); }
+.region-flag { font-size: 20px; line-height: 1; }
+.region svg { opacity: 0.6; }
+.region select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; color: #000; }
+.pw-field { padding-left: 10px; }
+.pw-field button { flex: none; height: 100%; padding: 0 16px; border-radius: 999px; font-size: 14px; color: var(--champagne); }
+
+/* 验证码格子 */
+.code { position: relative; display: flex; justify-content: center; gap: 10px; margin: 2px 0 0; }
+.code input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; border: 0; background: none; color: transparent; caret-color: transparent; }
+.code-cell { flex: 0 1 52px; height: 62px; border-radius: 18px; display: grid; place-items: center; font-size: 28px; font-weight: 600; font-variant-numeric: tabular-nums; color: #fff; position: relative;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.26), rgba(255, 255, 255, 0.05));
+  box-shadow: inset 0 1.5px 3px rgba(0, 0, 0, 0.32), inset 0 0 0 0.5px rgba(255, 255, 255, 0.14), 0 1px 0 rgba(255, 255, 255, 0.08);
+  transition: box-shadow 0.22s, background 0.22s, transform 0.3s var(--spring); }
+.code-cell.filled { animation: cell-pop 0.32s var(--spring);
+  background: radial-gradient(120% 78% at 50% -6%, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0) 62%), linear-gradient(180deg, rgb(var(--tint-a) / 0.3), rgb(var(--tint-b) / 0.22));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), inset 0 0 0 0.5px rgb(var(--tint-a) / 0.34), inset 0 -9px 14px -9px rgb(var(--tint-a) / 0.5), 0 6px 16px rgb(var(--tint-b) / 0.2); }
+.code-cell.cur { box-shadow: inset 0 1.5px 3px rgba(0, 0, 0, 0.32), inset 0 0 0 1.5px rgb(var(--tint-a) / 0.8), 0 0 0 5px rgb(var(--tint-a) / 0.1); transform: translateY(-2px); }
+.code-cell.cur:not(.filled)::after { content: ''; width: 2px; height: 26px; border-radius: 2px; background: var(--champagne); animation: caret 1.1s steps(1) infinite; }
+.code.busy .code-cell { opacity: 0.55; }
+.code[data-bad] { animation: shake 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97); }
+@keyframes cell-pop { from { transform: scale(0.86); } }
+@keyframes caret { 50% { opacity: 0; } }
+@keyframes shake { 15%, 55% { transform: translateX(-7px); } 35%, 75% { transform: translateX(7px); } 90% { transform: translateX(-2px); } }
+.code-foot { display: grid; place-items: center; min-height: 44px; }
+.code-wait { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.code-foot .chip { height: 40px; padding: 0 20px; font-size: 14.5px; font-weight: 600; }
+
+.modal .form-error { min-height: 20px; margin: 10px 0 8px; text-align: center; font-size: 13.5px; }
+.modal .pill { height: 54px; font-size: 17px; }
+.modal .pill.danger { height: 46px; font-size: 15.5px; }
+.spinner.sm { width: 16px; height: 16px; border-width: 2px; }
+.modal .link { margin-top: 8px; font-size: 14.5px; }
+.privacy { margin: 10px 0 0; padding-top: 14px; border-top: 0.5px solid rgba(255, 255, 255, 0.1); text-align: center; font-size: 12px; line-height: 1.6; color: rgba(255, 255, 255, 0.42); }
+.privacy svg { vertical-align: -2px; margin-right: 5px; opacity: 0.8; }
+.steps { width: fit-content; margin-left: auto; margin-right: auto; }
+@media (prefers-reduced-motion: reduce) { .auth-step, .code-cell.filled, .code[data-bad] { animation: none; } }
