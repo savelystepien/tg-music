@@ -1,6 +1,6 @@
-import { useLayoutEffect, useRef, type CSSProperties } from 'react'
+import type { CSSProperties } from 'react'
 import { BACKDROPS, PALETTES, paletteVars, setLook, useLook } from '../lib/theme'
-import { expandFrom, originRect } from './glass'
+import { useSheet } from './glass'
 import { Check, Close } from './icons'
 
 /** 背景本体。整页和选择面板里的小样用的是同一个东西，尺寸全按容器算，所以小样就是真实效果 */
@@ -16,23 +16,13 @@ export function Backdrop({ kind, children }: { kind: string; children?: React.Re
 
 export function AppearanceSheet({ onClose }: { onClose: () => void }) {
   const { backdrop, palette, coverTint } = useLook()
-  const modal = useRef<HTMLDivElement>(null)
-  const closing = useRef(false)
-  useLayoutEffect(() => {
-    const a = modal.current && expandFrom(modal.current, originRect('dock-look'), true, 26)
-    a?.finished.then(() => a.cancel()).catch(() => {})
-  }, [])
-  const close = () => {
-    if (closing.current) return
-    closing.current = true
-    const a = modal.current && expandFrom(modal.current, originRect('dock-look'), false, 26)
-    if (a) a.finished.then(onClose).catch(onClose)
-    else onClose()
-  }
+  const { modal, dim, close, handle } = useSheet('dock-look', onClose)
   return (
     <div className="modal-back look-back" onClick={close}>
+      <i className="dim" ref={dim} />
       <div className="modal glass look" ref={modal} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="外观">
-        <div className="look-top"><h2>外观</h2><button className="round-close icon-btn" aria-label="关闭" onClick={close}><Close size={18} /></button></div>
+        <div className="modal-grab" {...handle}><i /></div>
+        <div className="look-top" {...handle}><h2>外观</h2><button className="round-close icon-btn" aria-label="关闭" onClick={close}><Close size={18} /></button></div>
 
         <div className="set-label">背景</div>
         <div className="look-row" role="radiogroup" aria-label="背景样式">

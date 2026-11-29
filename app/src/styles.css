@@ -279,7 +279,7 @@ main::-webkit-scrollbar { display: none; }
 .side-none { color: var(--text-3); font-size: 13.5px; padding: 10px; }
 
 /* ================= 播放页（从迷你播放条 / 侧栏封面原位放大） ================= */
-.sheet { position: absolute; inset: 0; z-index: 20; background: #121218; color: #fff; overflow: hidden; visibility: hidden; transition: transform 0.35s var(--smooth), border-radius 0.3s; will-change: clip-path, transform; }
+.sheet { position: absolute; inset: 0; z-index: 20; background: #121218; color: #fff; overflow: hidden; visibility: hidden; transition: transform 0.35s var(--smooth), border-radius 0.3s; will-change: transform, opacity; }
 .sheet.open { visibility: visible; }
 .sheet.pulling { transition: none; border-radius: 28px; }
 .sheet-bg { position: absolute; inset: -18%; background-size: cover; background-position: center; filter: blur(64px) saturate(1.7); transform: scale(1.15); transition: background-image 0.6s ease; }
@@ -336,7 +336,8 @@ main::-webkit-scrollbar { display: none; }
 .queue .row.is-active .row-title { color: #fff; }
 
 /* ================= 弹层（登录 / 账号） ================= */
-.modal-back { position: absolute; inset: 0; z-index: 30; background: rgba(4, 4, 8, 0.5); display: flex; align-items: flex-end; justify-content: center; animation: fade 0.3s ease both; }
+.modal-back { position: absolute; inset: 0; z-index: 30; display: flex; align-items: flex-end; justify-content: center; }
+.dim { position: absolute; inset: 0; background: rgba(4, 4, 8, 0.5); }
 .modal { width: 100%; max-width: 480px; background: linear-gradient(160deg, rgba(64, 64, 78, 0.72), rgba(26, 26, 34, 0.78)); border-radius: 30px 30px 0 0; padding: 12px 22px calc(var(--safe-b) + 24px); max-height: 94%; overflow-y: auto; scrollbar-width: none; }
 .modal-top { display: flex; justify-content: flex-end; }
 .round-close { background: rgba(255, 255, 255, 0.14); min-width: 32px; min-height: 32px; width: 32px; height: 32px; color: var(--text-2); margin-bottom: 4px; }
@@ -557,7 +558,7 @@ html.tall .app { position: absolute; top: 0; left: 0; right: 0; bottom: auto; he
 /* ================= 外观面板 ================= */
 .head-btn { width: 42px; height: 42px; color: #fff; margin-bottom: 3px; }
 /* 选的时候要看得见后面的真背景，所以遮罩很淡、面板也更透 */
-.look-back { background: rgba(4, 4, 8, 0.12); }
+.look-back .dim { background: rgba(4, 4, 8, 0.12); }
 .modal.look { background: linear-gradient(160deg, rgba(60, 60, 74, 0.5), rgba(22, 22, 30, 0.58)); padding-top: 18px; }
 .look-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
 .look-top .round-close { margin: 0; }
@@ -604,3 +605,12 @@ html.tall .app { position: absolute; top: 0; left: 0; right: 0; bottom: auto; he
 .head-me.in > span { background: radial-gradient(120% 78% at 50% -6%, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0) 62%), linear-gradient(180deg, rgb(var(--tint-a) / 0.6), rgb(var(--tint-b) / 0.62));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), inset 0 -8px 12px -8px rgb(var(--tint-a) / 0.6); }
 .head-me .dock-badge { top: 2px; right: 2px; width: 10px; height: 10px; box-shadow: 0 0 0 2px var(--amb-base, #0a0a12); }
+
+/* 弹出面板：动画只走位移和缩放；顶部一条小把手，手机上可以按住往下拖着关 */
+.modal { position: relative; will-change: transform, opacity; transform-origin: 50% 50%; }
+.modal-grab { height: 22px; margin: -8px 0 0; display: grid; place-items: center; touch-action: none; cursor: grab; }
+.modal-grab i { width: 38px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.28); }
+.look-top { touch-action: none; }
+.modal-top { margin-top: -10px; }
+@media (min-width: 1000px) { .modal-grab { display: none; } .modal-top { margin-top: 0; } }
+.sheet.pulling { border-radius: 34px 34px 0 0; }

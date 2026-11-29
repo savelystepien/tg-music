@@ -184,25 +184,139 @@ export function initSpotlight() {
 }
 
 /* ---------- 3. 原位展开 ---------- */
-// 从 from 这个矩形"长"成 el 的完整大小；关闭时原路收回。返回动画，方便等它结束。
-const EASE = 'cubic-bezier(0.32, 0.72, 0, 1)'
-export function expandFrom(el: HTMLElement, from: DOMRect | null, opening: boolean, radius = 22): Animation | null {
-  if (!from || matchMedia('(prefers-reduced-motion: reduce)').matches) return null
-  const box = el.getBoundingClientRect()
-  const inset = `inset(${Math.max(0, from.top - box.top)}px ${Math.max(0, box.right - from.right)}px ${Math.max(0, box.bottom - from.bottom)}px ${Math.max(0, from.left - box.left)}px round ${radius}px)`
-  const full = 'inset(0px 0px 0px 0px round 0px)'
-  const frames = [{ clipPath: inset, opacity: 0.4 }, { clipPath: inset, opacity: 1, offset: 0.12 }, { clipPath: full, opacity: 1 }]
-  return el.animate(opening ? frames : [{ clipPath: full, opacity: 1 }, { clipPath: inset, opacity: 1, offset: 0.85 }, { clipPath: inset, opacity: 0 }], { duration: opening ? 520 : 420, easing: EASE, fill: 'both' })
+// 窗口的开合只动位移、缩放和透明度（都由合成器处理，不用每帧重画带模糊的玻璃），曲线是真弹簧采样出来的：
+// 打开时略微冲过头再回稳，关闭时干脆利落、不回弹。
+const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+const STEPS = 48
+/** 弹簧从 0 到 1 的采样。zeta<1 会回弹，=1 不回弹 */
+function spring(zeta: number, omega: number, seconds: number): number[] {
+  const out: number[] = []
+  for (let i = 0; i <= STEPS; i++) {
+    const t = (i / STEPS) * seconds
+    if (zeta >= 1) out.push(1 - Math.exp(-omega * t) * (1 + omega * t))
+    else {
+      const wd = omega * Math.sqrt(1 - zeta * zeta)
+      out.push(1 - Math.exp(-zeta * omega * t) * (Math.cos(wd * t) + ((zeta * omega) / wd) * Math.sin(wd * t)))
+    }
+  }
+  out[STEPS] = 1
+  return out
+}
+const OPEN = { ms: 620, p: spring(0.8, 13.5, 0.62) }
+const SHUT = { ms: 360, p: spring(1, 19, 0.36) }
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v))
+type Frame = { transform: string; opacity?: number }
+const run = (el: HTMLElement, frames: Frame[], ms: number) => el.animate(frames, { duration: ms, easing: 'linear', fill: 'both' })
+/** 量尺寸前先停掉还在跑的开合动画，否则量到的是动画中途的大小 */
+const settle = (el: HTMLElement) => { for (const a of el.getAnimations()) if (!(a instanceof CSSTransition) && !(a instanceof CSSAnimation)) a.cancel(); return el.getBoundingClientRect() }
+
+/** 从 from 这个小矩形的位置等比放大成 el；关闭时缩回去。startY 是关闭前已经被手拖下去的距离 */
+export function zoom(el: HTMLElement, from: DOMRect | null, opening: boolean, startY = 0): Animation | null {
+  if (still()) return null
+  const box = settle(el)
+  const top = box.top - startY
+  if (!from) return slide(el, innerHeight - top, opening, startY)
+  const s0 = Math.max(0.14, Math.min(0.7, from.width / box.width))
+  const dx = from.left + from.width / 2 - (box.left + box.width / 2)
+  const dy = from.top + from.height / 2 - (top + box.height / 2)
+  const { ms, p } = opening ? OPEN : SHUT
+  const frames = p.map((v, i): Frame => {
+    const k = opening ? 1 - v : v // 离起点的远近：1 在起点，0 完全展开
+    const t = i / STEPS
+    return {
+      transform: `translate(${(dx * k).toFixed(2)}px, ${(dy * k + startY * (1 - k)).toFixed(2)}px) scale(${(1 - (1 - s0) * k).toFixed(4)})`,
+      opacity: opening ? clamp01(t / 0.22) : 1 - clamp01((t - 0.3) / 0.45),
+    }
+  })
+  return run(el, frames, ms)
 }
 
-/** 让 el 从 from 矩形的位置和大小滑到自己现在的位置（共享元素过渡） */
-export function flyFrom(el: HTMLElement, from: DOMRect | null, opening: boolean): Animation | null {
-  if (!from || matchMedia('(prefers-reduced-motion: reduce)').matches) return null
-  const to = el.getBoundingClientRect()
+/** 整块从下方 distance 处滑上来；关闭时滑回去 */
+export function slide(el: HTMLElement, distance: number, opening: boolean, startY = 0): Animation | null {
+  if (still()) return null
+  settle(el)
+  const { ms, p } = opening ? OPEN : SHUT
+  const frames = p.map((v, i): Frame => {
+    const t = i / STEPS
+    const y = opening ? distance * (1 - v) : startY + (distance - startY) * v
+    return { transform: `translateY(${y.toFixed(2)}px)`, opacity: opening ? clamp01(t / 0.16) : 1 - clamp01((t - 0.55) / 0.4) }
+  })
+  return run(el, frames, ms)
+}
+
+/** 共享元素：让 el 从 from 矩形飞到自己的位置。shiftY 是它所在的窗口同时在移动的距离，要扣掉 */
+export function fly(el: HTMLElement, from: DOMRect | null, opening: boolean, shiftY = 0, startY = 0): Animation | null {
+  if (!from || still()) return null
+  const to = settle(el)
   if (!to.width || !from.width) return null
-  const t = `translate(${from.left + from.width / 2 - (to.left + to.width / 2)}px, ${from.top + from.height / 2 - (to.top + to.height / 2)}px) scale(${from.width / to.width})`
-  const frames = [{ transform: t }, { transform: 'none' }]
-  return el.animate(opening ? frames : frames.reverse(), { duration: opening ? 520 : 420, easing: EASE, fill: opening ? 'backwards' : 'forwards' })
+  const dx = from.left + from.width / 2 - (to.left + to.width / 2)
+  const dy = from.top + from.height / 2 - (to.top - startY + to.height / 2) - shiftY
+  const s0 = from.width / to.width
+  const { ms, p } = opening ? OPEN : SHUT
+  const frames = p.map((v): Frame => {
+    const k = opening ? 1 - v : v
+    return { transform: `translate(${(dx * k).toFixed(2)}px, ${(dy * k).toFixed(2)}px) scale(${(1 - (1 - s0) * k).toFixed(4)})` }
+  })
+  return run(el, frames, ms)
+}
+
+/** 弹出面板（账号、外观）共用的开合：从起点放大出来，背后的暗幕同步淡入淡出；手机上可以按住顶部往下拖着关掉 */
+export function useSheet(origin: string, onClose: () => void, beforeClose?: () => void) {
+  const modal = useRef<HTMLDivElement>(null)
+  const dim = useRef<HTMLElement>(null)
+  const closing = useRef(false)
+  const drag = useRef<{ y: number; t: number; dy: number; v: number } | null>(null)
+
+  useLayoutEffect(() => {
+    const m = modal.current
+    if (!m) return
+    const a = zoom(m, originRect(origin), true)
+    a?.finished.then(() => a.cancel()).catch(() => {})
+    dim.current?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 340, easing: 'ease-out', fill: 'backwards' })
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const close = (pulled = 0, flick = false) => {
+    if (closing.current) return
+    closing.current = true
+    beforeClose?.()
+    const m = modal.current
+    // 拖着关的顺势滑下去，点按钮关的缩回起点
+    const a = m && (flick ? slide(m, m.getBoundingClientRect().height + 40, false, pulled) : zoom(m, originRect(origin), false, pulled))
+    if (m) m.style.transform = ''
+    dim.current?.animate([{ opacity: getComputedStyle(dim.current).opacity }, { opacity: 0 }], { duration: 300, easing: 'ease-in', fill: 'forwards' })
+    if (a) a.finished.then(onClose).catch(onClose)
+    else onClose()
+  }
+
+  const sheetLike = () => innerWidth < 1000
+  const handle = {
+    onPointerDown: (e: React.PointerEvent) => {
+      if (!sheetLike() || (e.target as Element).closest('button')) return
+      drag.current = { y: e.clientY, t: e.timeStamp, dy: 0, v: 0 }
+      e.currentTarget.setPointerCapture(e.pointerId)
+    },
+    onPointerMove: (e: React.PointerEvent) => {
+      const d = drag.current, m = modal.current
+      if (!d || !m) return
+      const dy = Math.max(0, e.clientY - d.y)
+      d.v = (dy - d.dy) / Math.max(1, e.timeStamp - d.t)
+      d.dy = dy; d.t = e.timeStamp
+      m.style.transform = `translateY(${dy}px)`
+      if (dim.current) dim.current.style.opacity = String(1 - Math.min(0.7, dy / 500))
+    },
+    onPointerUp: () => {
+      const d = drag.current, m = modal.current
+      drag.current = null
+      if (!d || !m) return
+      if (d.dy > 120 || d.v > 0.55) return close(d.dy, true)
+      // 没拖够：弹回原位
+      m.style.transform = ''
+      if (dim.current) dim.current.style.opacity = ''
+      if (d.dy > 0 && !still()) m.animate(OPEN.p.map((v) => ({ transform: `translateY(${(d.dy * (1 - v)).toFixed(2)}px)` })), { duration: OPEN.ms, easing: 'linear' })
+    },
+    onPointerCancel: () => { drag.current = null; if (modal.current) modal.current.style.transform = ''; if (dim.current) dim.current.style.opacity = '' },
+  }
+  return { modal, dim, close: () => close(), handle }
 }
 
 /** 当前可见的展开起点（带 data-origin="name" 的元素） */

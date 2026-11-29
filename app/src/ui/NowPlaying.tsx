@@ -4,7 +4,7 @@ import { fmt, usePlayer } from '../lib/player'
 import { artistText } from '../lib/types'
 import { gradientCover } from '../source/mock'
 import { Cover } from './Cover'
-import { expandFrom, flyFrom, originRect } from './glass'
+import { fly, originRect, slide, zoom } from './glass'
 import { DownloadButton } from './DownloadButton'
 import { Chevron, Heart, Lyrics, Next, Pause, Play, Prev, Queue, Repeat, Shuffle } from './icons'
 
@@ -167,21 +167,29 @@ export function NowPlaying() {
   const sheet = useRef<HTMLDivElement>(null)
   const art = useRef<HTMLDivElement>(null)
 
-  // 打开：从迷你播放条（或侧栏封面）的位置原位放大；关闭：原路收回
+  // 打开：手机上整页从迷你播放条的位置滑上来，电脑上从侧栏放大出来，封面同时飞到位；关闭：原路收回。
+  // 被手拖下去一截再松开的，从松手的位置接着走，不会跳一下。
+  const pulled = useRef(0)
   useLayoutEffect(() => {
     const el = sheet.current
     if (!el) return
+    const from = originRect('player')
+    const move = (opening: boolean, startY: number) => {
+      const shift = !wide && from ? from.top : 0
+      for (const x of el.getAnimations()) if (!(x instanceof CSSTransition)) x.cancel()
+      // 封面跟着整页一起动，所以它自己要走的路程得扣掉整页的位移；要趁整页还没动先量好它的位置
+      const b = !wide && art.current ? fly(art.current, originRect('player', 'cover'), opening, shift, startY) : null
+      const a = wide || !from ? zoom(el, from, opening, startY) : slide(el, from.top, opening, startY)
+      return [a, b] as const
+    }
     if (open) {
       setShown(true)
       el.style.visibility = 'visible'
-      const a = expandFrom(el, originRect('player'), true)
-      const b = art.current && flyFrom(art.current, originRect('player', 'cover'), true)
-      a?.finished.then(() => a.cancel()).catch(() => {})
-      b?.finished.then(() => b.cancel()).catch(() => {})
+      for (const a of move(true, 0)) a?.finished.then(() => a.cancel()).catch(() => {})
     } else if (shown) {
+      const [a, b] = move(false, pulled.current)
+      pulled.current = 0
       setPull(0)
-      const a = expandFrom(el, originRect('player'), false)
-      const b = art.current && flyFrom(art.current, originRect('player', 'cover'), false)
       const end = () => { setShown(false); setView('cover'); el.style.visibility = ''; a?.cancel(); b?.cancel() }
       if (a) a.finished.then(end).catch(() => {})
       else end()
@@ -206,12 +214,12 @@ export function NowPlaying() {
   const dragProps = wide ? {} : {
     onPointerDown: (e: React.PointerEvent) => { startY.current = e.clientY; e.currentTarget.setPointerCapture(e.pointerId) },
     onPointerMove: (e: React.PointerEvent) => { if (startY.current !== null) setPull(Math.max(0, e.clientY - startY.current)) },
-    onPointerUp: () => { if (startY.current === null) return; startY.current = null; if (pull > 110) openSheet(false); else setPull(0) },
+    onPointerUp: () => { if (startY.current === null) return; startY.current = null; if (pull > 110) { pulled.current = pull; openSheet(false) } else setPull(0) },
     onPointerCancel: () => { startY.current = null; setPull(0) },
   }
 
   return (
-    <div ref={sheet} className={`sheet ${shown ? 'open' : ''} ${pull ? 'pulling' : ''} ${wide ? 'wide' : ''}`} style={pull ? { transform: `translateY(${pull}px) scale(${1 - Math.min(pull, 300) / 3000})` } : undefined} aria-hidden={!open}>
+    <div ref={sheet} className={`sheet ${shown ? 'open' : ''} ${pull ? 'pulling' : ''} ${wide ? 'wide' : ''}`} style={pull ? { transform: `translateY(${pull}px)` } : undefined} aria-hidden={!open}>
       <div className="sheet-bg" style={{ backgroundImage: `url("${bg}")` }} />
       <div className="sheet-shade" />
       <div className="sheet-body">

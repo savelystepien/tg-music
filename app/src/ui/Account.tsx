@@ -1,8 +1,8 @@
 import qrcode from 'qrcode-generator'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { cancelLogin, configured, loginWithPhone, loginWithQr, logout, resendCode, submit, useAuth } from '../tg/client'
 import { getQuality, QUALITIES, setQuality, type Quality } from '../tg/source'
-import { expandFrom, GlassTabs, originRect } from './glass'
+import { GlassTabs, useSheet } from './glass'
 import { Bubble, Close, Lock, Phone, QrIcon } from './icons'
 
 function Qr({ value }: { value: string }) {
@@ -132,14 +132,9 @@ export function AccountSheet({ onClose }: { onClose: () => void }) {
   const wait = useCountdown(retryAt)
   const back = useRef<HTMLDivElement>(null)
   const [quality, setQ] = useState<Quality>(getQuality())
-  const modal = useRef<HTMLDivElement>(null)
-  const closing = useRef(false)
+  // 从右上角的头像原位展开；关掉时如果登录走到一半就取消
+  const { modal, dim, close, handle } = useSheet('account', onClose, () => { if (step !== 'in' && step !== 'unknown') cancelLogin('out') })
 
-  // 从停靠栏的账号图标原位展开
-  useLayoutEffect(() => {
-    const a = modal.current && expandFrom(modal.current, originRect('account'), true, 26)
-    a?.finished.then(() => a.cancel()).catch(() => {})
-  }, [])
   // 登录成功后稍等一下自动收起
   useEffect(() => { if (step === 'in' && !opened.current) { const t = setTimeout(() => close(), 900); return () => clearTimeout(t) } }, [step]) // eslint-disable-line react-hooks/exhaustive-deps
   const opened = useRef(step === 'in')
@@ -164,14 +159,6 @@ export function AccountSheet({ onClose }: { onClose: () => void }) {
     return () => { vv.removeEventListener('resize', fit); vv.removeEventListener('scroll', fit); removeEventListener('focusout', home) }
   }, [])
 
-  const close = () => {
-    if (closing.current) return
-    closing.current = true
-    if (step !== 'in' && step !== 'unknown') cancelLogin('out')
-    const a = modal.current && expandFrom(modal.current, originRect('account'), false, 26)
-    if (a) a.finished.then(onClose).catch(onClose)
-    else onClose()
-  }
   const pick = (m: 'qr' | 'phone') => { cancelLogin(m === 'phone' ? 'phone' : 'out'); setMode(m) }
 
   let body: React.ReactNode
@@ -248,7 +235,9 @@ export function AccountSheet({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="modal-back" ref={back} onClick={close}>
+      <i className="dim" ref={dim} />
       <div className="modal glass" ref={modal} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+        <div className="modal-grab" {...handle}><i /></div>
         <div className="modal-top"><button className="round-close icon-btn" aria-label="关闭" onClick={close}><Close size={18} /></button></div>
         <div className="auth-step" key={step === 'in' ? 'in' : step === 'code' || step === 'password' ? step : mode}>{body}</div>
         {configured && step !== 'in' && <p className="privacy"><Lock size={13} />登录凭证只存在这台设备上，不经过任何第三方服务器。<br />本应用开源，只和音乐 Bot 对话，不读取你的其他聊天。</p>}
