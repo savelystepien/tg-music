@@ -190,7 +190,9 @@ export function NowPlaying() {
       const [a, b] = move(false, pulled.current)
       pulled.current = 0
       setPull(0)
-      const end = () => { setShown(false); setView('cover'); el.style.visibility = ''; a?.cancel(); b?.cancel() }
+      // 收完后动画停在最后一帧（透明、在起点）不撤掉，等下次打开再清；否则整页会在原位闪现一帧
+      const end = () => { setShown(false); setView('cover'); el.style.visibility = '' }
+      void b
       if (a) a.finished.then(end).catch(() => {})
       else end()
     }
