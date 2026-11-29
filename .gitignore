@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.DS_Store
+*.local
+.session
+out/
+app/build-icons/*.png
+app/build-icons/icon.iconset/

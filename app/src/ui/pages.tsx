@@ -1,0 +1,153 @@
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useLibrary } from '../lib/library'
+import { usePlayer } from '../lib/player'
+import type { Track } from '../lib/types'
+import { artistText } from '../lib/types'
+import { getSource } from '../source'
+import { demoTracks } from '../source/mock'
+import { Cover } from './Cover'
+import { GlassTabs } from './glass'
+import { Close, Play, Search as SearchIcon, Shuffle } from './icons'
+import { TrackRow } from './TrackRow'
+
+function Shelf({ title, tracks }: { title: string; tracks: Track[] }) {
+  const play = usePlayer((s) => s.play)
+  if (!tracks.length) return null
+  return (
+    <section className="shelf">
+      <h2>{title}</h2>
+      <div className="cards">
+        {tracks.map((t, i) => (
+          <button key={t.id} className="card glass spot tilt rise" style={{ '--i': Math.min(i, 12) } as CSSProperties} onClick={() => play(tracks, i)}>
+            <div className="card-art"><Cover track={t} /><span className="card-play"><Play size={20} /></span></div>
+            <div className="card-title">{t.title}</div>
+            <div className="card-sub">{artistText(t)}</div>
+          </button>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+const hello = () => { const h = new Date().getHours(); return h < 5 ? '夜深了' : h < 11 ? '早上好' : h < 14 ? '中午好' : h < 18 ? '下午好' : '晚上好' }
+
+export function HomePage({ demo, onSearch }: { demo: boolean; onSearch: (q?: string) => void }) {
+  const recents = useLibrary((s) => s.recents)
+  const favorites = useLibrary((s) => s.favorites)
+  const searches = useLibrary((s) => s.searches)
+  const empty = !recents.length && !favorites.length
+  return (
+    <div className="page">
+      <header className="page-head"><div><div className="eyebrow">{hello()}</div><h1>现在就听</h1></div></header>
+      {(empty || demo) && (
+        <div className="hero glass spot">
+          <div className="hero-title">{demo ? '欢迎来到音乐小屋' : '想听什么？'}</div>
+          <div className="hero-sub">{demo ? '现在是演示模式，曲目由浏览器合成。点右下角的账号图标登录 Telegram，就能搜索八个平台的歌。' : '搜索歌名或歌手，点一下就播放。'}</div>
+          <button className="pill primary spot" onClick={() => onSearch()}><SearchIcon size={18} />去搜索</button>
+        </div>
+      )}
+      <Shelf title="最近播放" tracks={recents.slice(0, 12)} />
+      <Shelf title="我的收藏" tracks={favorites.slice(0, 12)} />
+      {!!searches.length && (
+        <section className="shelf">
+          <h2>最近搜索</h2>
+          <div className="chips">{searches.slice(0, 8).map((q) => <button key={q} className="chip glass spot" onClick={() => onSearch(q)}>{q}</button>)}</div>
+        </section>
+      )}
+      {demo && <Shelf title="演示曲目" tracks={demoTracks} />}
+    </div>
+  )
+}
+
+function Skeletons({ count, leaving }: { count: number; leaving?: boolean }) {
+  return (
+    <div className={`skeletons ${leaving ? 'leaving' : ''}`} aria-hidden>
+      {Array.from({ length: count }, (_, i) => <div key={i} className="skeleton"><i className="sk sk-art" /><b className="sk sk-a" /><b className="sk sk-b" /></div>)}
+    </div>
+  )
+}
+
+export function SearchPage({ initial, sourceKey }: { initial: string; sourceKey: string }) {
+  const platforms = getSource().platforms
+  const [text, setText] = useState(initial)
+  const [query, setQuery] = useState(initial)
+  const [platform, setPlatform] = useState(platforms[0].id)
+  const [tracks, setTracks] = useState<Track[]>([])
+  const [busy, setBusy] = useState(false)
+  const [leaving, setLeaving] = useState(false)
+  const [error, setError] = useState('')
+  const searches = useLibrary((s) => s.searches)
+  const pushSearch = useLibrary((s) => s.pushSearch)
+  const clearSearches = useLibrary((s) => s.clearSearches)
+  const seq = useRef(0)
+  const input = useRef<HTMLInputElement>(null)
+
+  useEffect(() => { setText(initial); setQuery(initial) }, [initial])
+  useEffect(() => { setPlatform(getSource().platforms[0].id) }, [sourceKey])
+
+  useEffect(() => {
+    if (!query.trim()) { seq.current++; setTracks([]); setError(''); setBusy(false); return }
+    const my = ++seq.current
+    setBusy(true); setError(''); setTracks([])
+    const pid = getSource().platforms.some((p) => p.id === platform) ? platform : getSource().platforms[0].id
+    getSource().search(query, 1, pid).then((r) => {
+      if (my !== seq.current) return
+      setTracks(r.tracks); setBusy(false)
+      // 骨架屏和结果交叠一小会儿：骨架淡出，结果错开浮现，页面不跳
+      setLeaving(true); setTimeout(() => my === seq.current && setLeaving(false), 320)
+      if (r.tracks.length) pushSearch(query)
+    }).catch((e) => { if (my === seq.current) { setBusy(false); setError(e?.message || '搜索失败') } })
+  }, [query, platform, sourceKey, pushSearch])
+
+  const name = platforms.find((p) => p.id === platform)?.name ?? ''
+  return (
+    <div className="page">
+      <header className="page-head"><h1>搜索</h1></header>
+      <form className="search-box glass" onSubmit={(e) => { e.preventDefault(); setQuery(text); input.current?.blur() }}>
+        <SearchIcon size={18} />
+        <input ref={input} value={text} onChange={(e) => setText(e.target.value)} placeholder="歌名、歌手" enterKeyHint="search" autoCapitalize="off" autoCorrect="off" />
+        {text && <button type="button" className="clear" aria-label="清空" onClick={() => { setText(''); setQuery(''); input.current?.focus() }}><Close size={12} /></button>}
+      </form>
+      {platforms.length > 1 && <GlassTabs className="platforms glass" label="音乐平台" items={platforms.map((p) => ({ id: p.id, label: p.name }))} value={platform} onChange={setPlatform} />}
+      {!query && !!searches.length && (
+        <section className="shelf">
+          <div className="shelf-head"><h2>最近搜索</h2><button className="link" onClick={clearSearches}>清除</button></div>
+          <div className="chips">{searches.map((q) => <button key={q} className="chip glass spot" onClick={() => { setText(q); setQuery(q) }}>{q}</button>)}</div>
+        </section>
+      )}
+      {!query && !searches.length && <div className="empty">输入歌名或歌手开始搜索</div>}
+      {error && <div className="empty error">{error}</div>}
+      <div className="results">
+        {(busy || leaving) && <Skeletons count={8} leaving={!busy} />}
+        {!busy && <div className="list">{tracks.map((t, i) => <TrackRow key={t.id} track={t} list={tracks} index={i} />)}</div>}
+      </div>
+      {!busy && query && !error && !tracks.length && <div className="empty">在{name}没有找到“{query}”，换个平台试试</div>}
+    </div>
+  )
+}
+
+export function LibraryPage() {
+  const favorites = useLibrary((s) => s.favorites)
+  const recents = useLibrary((s) => s.recents)
+  const [tab, setTab] = useState<'fav' | 'recent'>('fav')
+  const play = usePlayer((s) => s.play)
+  const setShuffle = usePlayer((s) => s.setShuffle)
+  const list = tab === 'fav' ? favorites : recents
+  return (
+    <div className="page">
+      <header className="page-head"><h1>资料库</h1></header>
+      <div className="lib-bar">
+        <GlassTabs className="glass" label="资料库分类" items={[{ id: 'fav', label: `收藏${favorites.length ? ` ${favorites.length}` : ''}` }, { id: 'recent', label: '最近播放' }]} value={tab} onChange={setTab} />
+        {!!list.length && (
+          <div className="actions">
+            <button className="pill glass spot" onClick={() => { setShuffle(false); play(list, 0) }}><Play size={16} />播放</button>
+            <button className="pill glass spot" onClick={() => { setShuffle(true); play(list, Math.floor(Math.random() * list.length)) }}><Shuffle size={16} />随机</button>
+          </div>
+        )}
+      </div>
+      <div className="list" key={tab}>{list.map((t, i) => <TrackRow key={t.id} track={t} list={list} index={i} showHeart={tab === 'fav'} />)}</div>
+      {!list.length && <div className="empty">{tab === 'fav' ? '点歌曲右侧的心形，把喜欢的歌收进这里' : '还没有播放记录'}</div>}
+      <p className="hint foot">资料库只保存在这台设备上。</p>
+    </div>
+  )
+}
