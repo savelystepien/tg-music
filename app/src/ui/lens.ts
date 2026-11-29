@@ -1,9 +1,11 @@
 // 真实的玻璃折射：给元素生成一张位移贴图（边缘一圈把背后的画面向内弯折），
 // 作为 backdrop-filter 的 SVG 滤镜；红、绿、蓝三个通道用不同的位移强度，边缘就出现色散。
-// 只有 Chromium 内核（Chrome、Edge、Arc 等）支持在 backdrop-filter 里用 SVG 滤镜，其他浏览器退回普通磨砂。
+// Chromium 使用完整位移；Safari/WebKit 使用实时模糊加边缘放大采样与色散高光。
 import { useEffect, type RefObject } from 'react'
 
 export const LENS = /Chrome\//.test(navigator.userAgent) && !/Firefox\//.test(navigator.userAgent)
+const BACKDROP = CSS.supports('backdrop-filter', 'blur(1px)') || CSS.supports('-webkit-backdrop-filter', 'blur(1px)')
+export const SOFT_LENS = !LENS && BACKDROP
 if (LENS) document.documentElement.classList.add('lens')
 
 export interface LensOptions {
@@ -83,7 +85,11 @@ const ONLY = { r: '1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0', g: '0 0 0 0 0  0
 
 /** 给元素装上折射透镜；尺寸变化时贴图跟着拉伸，停下来后再按最终尺寸重画。返回卸载函数。 */
 export function attachLens(target: HTMLElement, o: LensOptions): () => void {
-  if (!LENS) return () => {}
+  if (!LENS) {
+    if (!SOFT_LENS) return () => {}
+    target.dataset.softLens = ''
+    return () => { delete target.dataset.softLens }
+  }
   const id = `lens-${++count}`
   const d = o.dispersion ?? 0.3
   const filter = el('filter', { id, filterUnits: 'userSpaceOnUse', primitiveUnits: 'userSpaceOnUse', 'color-interpolation-filters': 'sRGB', x: 0, y: 0, width: 1, height: 1 })
