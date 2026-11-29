@@ -7,7 +7,9 @@ import { gradientCover, mockSource } from './source/mock'
 import { restore, useAuth } from './tg/client'
 import { telegramSource, warmUp } from './tg/source'
 import { initStreaming } from './tg/stream'
+import { useLook } from './lib/theme'
 import { AccountSheet } from './ui/Account'
+import { AppearanceSheet, Backdrop } from './ui/Appearance'
 import { Dock } from './ui/Dock'
 import { Home, Library, Search, User } from './ui/icons'
 import { MiniPlayer } from './ui/MiniPlayer'
@@ -16,23 +18,20 @@ import { HomePage, LibraryPage, SearchPage } from './ui/pages'
 
 type Tab = 'home' | 'search' | 'library'
 
-/** 整页的环境光：几团缓慢漂移的色块，播放时叠上当前封面的颜色 */
+/** 整页的背景：样式和配色由用户在“外观”里选，播放时可以叠上当前封面的颜色 */
 function Ambient() {
   const track = usePlayer((s) => s.queue[s.index])
-  const src = track ? track.cover || gradientCover(track.album || track.artists[0] || track.title) : null
-  return (
-    <div className="ambient" aria-hidden>
-      <i className="blob b1" /><i className="blob b2" /><i className="blob b3" />
-      {src && <div key={src} className="ambient-cover" style={{ backgroundImage: `url("${src}")` }} />}
-      <div className="ambient-veil" />
-    </div>
-  )
+  const kind = useLook((s) => s.backdrop)
+  const tint = useLook((s) => s.coverTint)
+  const src = tint && track ? track.cover || gradientCover(track.album || track.artists[0] || track.title) : null
+  return <Backdrop kind={kind}>{src && <div key={src} className="ambient-cover" style={{ backgroundImage: `url("${src}")` }} />}</Backdrop>
 }
 
 export default function App() {
   const [tab, setTab] = useState<Tab>('home')
   const [query, setQuery] = useState('')
   const [sheet, setSheet] = useState(false)
+  const [look, setLookOpen] = useState(false)
   const hasTrack = usePlayer((s) => s.index >= 0)
   const me = useAuth((s) => s.me)
   const signedIn = useAuth((s) => s.step === 'in')
@@ -49,7 +48,7 @@ export default function App() {
       <Ambient />
       <div className="layout">
         <main>
-          <div hidden={tab !== 'home'}><HomePage demo={!signedIn} onSearch={goSearch} /></div>
+          <div hidden={tab !== 'home'}><HomePage demo={!signedIn} onSearch={goSearch} onLook={() => setLookOpen(true)} /></div>
           <div hidden={tab !== 'search'}><SearchPage initial={query} sourceKey={signedIn ? 'tg' : 'demo'} /></div>
           <div hidden={tab !== 'library'}><LibraryPage /></div>
         </main>
@@ -66,6 +65,7 @@ export default function App() {
       </div>
       <NowPlaying />
       <Toast />
+      {look && <AppearanceSheet onClose={() => setLookOpen(false)} />}
       {sheet && <AccountSheet onClose={() => setSheet(false)} />}
     </div>
   )

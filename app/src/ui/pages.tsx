@@ -8,7 +8,7 @@ import { dropCached } from '../tg/stream'
 import { demoTracks } from '../source/mock'
 import { Cover } from './Cover'
 import { GlassTabs } from './glass'
-import { Close, Play, Search as SearchIcon, Shuffle } from './icons'
+import { Close, Palette, Play, Search as SearchIcon, Shuffle } from './icons'
 
 /** 点第一下变成确认，三秒内再点才执行，免得手滑清空 */
 function ConfirmLink({ label, onConfirm }: { label: string; onConfirm: () => void }) {
@@ -51,14 +51,14 @@ function Shelf({ title, tracks, onRemove, onClear }: { title: string; tracks: Tr
 
 const hello = () => { const h = new Date().getHours(); return h < 5 ? '夜深了' : h < 11 ? '早上好' : h < 14 ? '中午好' : h < 18 ? '下午好' : '晚上好' }
 
-export function HomePage({ demo, onSearch }: { demo: boolean; onSearch: (q?: string) => void }) {
+export function HomePage({ demo, onSearch, onLook }: { demo: boolean; onSearch: (q?: string) => void; onLook: () => void }) {
   const recents = useLibrary((s) => s.recents)
   const favorites = useLibrary((s) => s.favorites)
   const searches = useLibrary((s) => s.searches)
   const empty = !recents.length && !favorites.length
   return (
     <div className="page">
-      <header className="page-head"><div><div className="eyebrow">{hello()}</div><h1>现在就听</h1></div></header>
+      <header className="page-head"><div><div className="eyebrow">{hello()}</div><h1>现在就听</h1></div><button className="round head-btn" data-origin="look" aria-label="外观" title="外观" onClick={onLook}><Palette size={20} /></button></header>
       {(empty || demo) && (
         <div className="hero glass spot">
           <div className="hero-title">{demo ? '欢迎来到音乐小屋' : '想听什么？'}</div>

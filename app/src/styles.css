@@ -78,14 +78,56 @@ h1, h2, p { margin: 0; }
 
 /* ================= 外壳 ================= */
 .app { position: fixed; inset: 0; overflow: hidden; height: var(--app-h, auto); }
-.ambient { position: absolute; inset: 0; background: #0a0a12; overflow: hidden; }
-.blob { position: absolute; width: 62vmax; height: 62vmax; border-radius: 50%; filter: blur(90px); opacity: 0.55; will-change: transform; }
-.b1 { background: #a02c55; top: -24vmax; left: -18vmax; animation: drift1 26s ease-in-out infinite alternate; }
-.b2 { background: #2a3c96; bottom: -30vmax; right: -16vmax; animation: drift2 32s ease-in-out infinite alternate; }
-.b3 { background: #9a6a34; top: 30%; left: 38%; width: 40vmax; height: 40vmax; opacity: 0.32; animation: drift3 38s ease-in-out infinite alternate; }
-@keyframes drift1 { to { transform: translate(16vmax, 12vmax) scale(1.15); } }
-@keyframes drift2 { to { transform: translate(-18vmax, -10vmax) scale(0.9); } }
-@keyframes drift3 { to { transform: translate(-14vmax, 10vmax) scale(1.25); } }
+/* 背景。所有尺寸按容器算（--u 是容器长边的 1%），整页和“外观”里的小样共用同一套样式 */
+.ambient { position: absolute; inset: 0; background: var(--amb-base, #0a0a12); overflow: hidden; container-type: size; --u: 1cqmax; transition: background-color 0.6s; }
+.blob { position: absolute; border-radius: 50%; will-change: transform; transition: background-color 0.8s, opacity 0.6s; }
+.ambient::before, .ambient::after { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0; }
+
+/* 流光：三团慢慢漂的光 */
+[data-bg='flow'] .blob { width: calc(var(--u) * 62); height: calc(var(--u) * 62); filter: blur(calc(var(--u) * 7)); opacity: 0.55; }
+[data-bg='flow'] .b1 { background: rgb(var(--amb-1)); top: calc(var(--u) * -24); left: calc(var(--u) * -18); animation: drift1 26s ease-in-out infinite alternate; }
+[data-bg='flow'] .b2 { background: rgb(var(--amb-2)); bottom: calc(var(--u) * -30); right: calc(var(--u) * -16); animation: drift2 32s ease-in-out infinite alternate; }
+[data-bg='flow'] .b3 { background: rgb(var(--amb-3)); top: 30%; left: 38%; width: calc(var(--u) * 40); height: calc(var(--u) * 40); opacity: 0.32; animation: drift3 38s ease-in-out infinite alternate; }
+@keyframes drift1 { to { transform: translate(calc(var(--u) * 16), calc(var(--u) * 12)) scale(1.15); } }
+@keyframes drift2 { to { transform: translate(calc(var(--u) * -18), calc(var(--u) * -10)) scale(0.9); } }
+@keyframes drift3 { to { transform: translate(calc(var(--u) * -14), calc(var(--u) * 10)) scale(1.25); } }
+
+/* 极光：几条斜挂的光幕，左右轻轻摆 */
+[data-bg='aurora'] .blob { border-radius: 0; width: calc(var(--u) * 34); height: calc(var(--u) * 150); top: calc(var(--u) * -25); filter: blur(calc(var(--u) * 5)); mix-blend-mode: screen; opacity: 0.6; rotate: 16deg; }
+[data-bg='aurora'] .b1 { background: linear-gradient(transparent, rgb(var(--amb-1)) 30%, rgb(var(--amb-1) / 0.4) 70%, transparent); left: 2%; animation: sway 19s ease-in-out infinite alternate; }
+[data-bg='aurora'] .b2 { background: linear-gradient(transparent 8%, rgb(var(--amb-2)) 45%, transparent 92%); left: 36%; width: calc(var(--u) * 26); animation: sway 25s ease-in-out -8s infinite alternate-reverse; }
+[data-bg='aurora'] .b3 { background: linear-gradient(transparent 15%, rgb(var(--amb-3)) 55%, rgb(var(--amb-1) / 0.5) 80%, transparent); left: 64%; opacity: 0.45; animation: sway 31s ease-in-out -4s infinite alternate; }
+@keyframes sway { from { transform: translateX(calc(var(--u) * -9)) scaleX(0.85); } to { transform: translateX(calc(var(--u) * 11)) scaleX(1.25); } }
+
+/* 晨昏：地平线下透上来的一片光 */
+[data-bg='horizon'] .b1 { background: rgb(var(--amb-1)); width: 190%; height: calc(var(--u) * 70); left: -45%; bottom: calc(var(--u) * -38); filter: blur(calc(var(--u) * 7)); opacity: 0.8; animation: breathe 16s ease-in-out infinite alternate; }
+[data-bg='horizon'] .b2 { background: rgb(var(--amb-3)); width: 110%; height: calc(var(--u) * 34); left: -5%; bottom: calc(var(--u) * -22); filter: blur(calc(var(--u) * 5)); opacity: 0.75; animation: breathe 22s ease-in-out -6s infinite alternate; }
+[data-bg='horizon'] .b3 { background: rgb(var(--amb-2)); width: 150%; height: calc(var(--u) * 60); left: -25%; top: calc(var(--u) * -40); filter: blur(calc(var(--u) * 8)); opacity: 0.4; }
+@keyframes breathe { from { transform: scaleY(0.88); } to { transform: scaleY(1.14) translateY(calc(var(--u) * -2)); } }
+
+/* 星野：深空里两层细星，一层慢慢明灭，远处一抹星云 */
+[data-bg='stars']::before, [data-bg='stars']::after { opacity: 0.9; background-repeat: repeat; }
+[data-bg='stars']::before { background-image: radial-gradient(1px 1px at 20% 30%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 70% 80%, rgba(255, 255, 255, 0.8) 50%, transparent 51%), radial-gradient(1.5px 1.5px at 45% 62%, rgba(255, 255, 255, 0.9) 50%, transparent 51%), radial-gradient(1px 1px at 88% 14%, rgba(255, 255, 255, 0.7) 50%, transparent 51%); background-size: 173px 197px, 229px 163px, 311px 277px, 139px 241px; opacity: 0.7; }
+[data-bg='stars']::after { background-image: radial-gradient(1.5px 1.5px at 30% 70%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 82% 44%, rgb(var(--tint-a)) 50%, transparent 51%), radial-gradient(2px 2px at 58% 18%, rgba(255, 255, 255, 0.95) 50%, transparent 51%); background-size: 263px 211px, 181px 257px, 397px 353px; animation: twinkle 5.5s ease-in-out infinite alternate; }
+@keyframes twinkle { from { opacity: 0.15; } to { opacity: 0.85; } }
+[data-bg='stars'] .b1 { background: rgb(var(--amb-1)); width: calc(var(--u) * 70); height: calc(var(--u) * 42); top: calc(var(--u) * 4); left: calc(var(--u) * -22); rotate: -24deg; filter: blur(calc(var(--u) * 8)); opacity: 0.42; animation: drift3 44s ease-in-out infinite alternate; }
+[data-bg='stars'] .b2 { background: rgb(var(--amb-2)); width: calc(var(--u) * 60); height: calc(var(--u) * 46); bottom: calc(var(--u) * -14); right: calc(var(--u) * -20); filter: blur(calc(var(--u) * 8)); opacity: 0.5; }
+[data-bg='stars'] .b3 { background: rgb(var(--amb-3)); width: calc(var(--u) * 22); height: calc(var(--u) * 22); top: 46%; left: 52%; filter: blur(calc(var(--u) * 6)); opacity: 0.3; }
+[data-bg='stars'] .ambient-veil { background: linear-gradient(rgba(4, 4, 10, 0.3), rgba(4, 4, 10, 0.5)); }
+
+/* 涟漪：从下方荡开的一圈圈细纹 */
+[data-bg='ripple'] .b1 { background: rgb(var(--amb-1)); width: calc(var(--u) * 80); height: calc(var(--u) * 80); left: 50%; bottom: calc(var(--u) * -46); translate: -50% 0; filter: blur(calc(var(--u) * 8)); opacity: 0.6; }
+[data-bg='ripple'] .b2 { background: rgb(var(--amb-2)); width: calc(var(--u) * 70); height: calc(var(--u) * 60); top: calc(var(--u) * -34); right: calc(var(--u) * -24); filter: blur(calc(var(--u) * 8)); opacity: 0.45; }
+[data-bg='ripple'] .b3 { width: calc(var(--u) * 170); height: calc(var(--u) * 170); left: 50%; bottom: calc(var(--u) * -85); translate: -50% 0; opacity: 1;
+  background: repeating-radial-gradient(circle, transparent 0, transparent calc(var(--u) * 4.6), rgb(var(--tint-a) / 0.2) calc(var(--u) * 4.6), rgb(var(--amb-3) / 0.1) calc(var(--u) * 4.6 + 1.5px), transparent calc(var(--u) * 4.6 + 2.5px));
+  -webkit-mask-image: radial-gradient(circle, #000 8%, transparent 62%); mask-image: radial-gradient(circle, #000 8%, transparent 62%); animation: ripple 9s linear infinite; }
+@keyframes ripple { from { transform: scale(1); } to { transform: scale(1.0541); } }
+
+/* 静夜：几乎不动，只在一角留一盏灯 */
+[data-bg='calm'] .b1 { background: rgb(var(--amb-1)); width: calc(var(--u) * 90); height: calc(var(--u) * 90); top: calc(var(--u) * -52); left: calc(var(--u) * -40); filter: blur(calc(var(--u) * 9)); opacity: 0.5; }
+[data-bg='calm'] .b2 { background: rgb(var(--amb-2)); width: calc(var(--u) * 70); height: calc(var(--u) * 70); bottom: calc(var(--u) * -48); right: calc(var(--u) * -34); filter: blur(calc(var(--u) * 9)); opacity: 0.28; }
+[data-bg='calm'] .b3 { display: none; }
+[data-bg='calm'] .ambient-veil { background: linear-gradient(rgba(8, 8, 14, 0.5), rgba(8, 8, 14, 0.72)); }
 .ambient-cover { position: absolute; inset: -12%; background-size: cover; background-position: center; filter: blur(80px) saturate(1.8); opacity: 0.7; animation: fade 1.2s ease both; }
 .ambient-veil { position: absolute; inset: 0; background: linear-gradient(rgba(8, 8, 14, 0.42), rgba(8, 8, 14, 0.62)); }
 @keyframes fade { from { opacity: 0; } }
@@ -352,7 +394,7 @@ main::-webkit-scrollbar { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0ms !important; transition-duration: 0.01ms !important; }
-  .blob { animation: none; }
+  .blob, .ambient::after { animation: none !important; }
 }
 
 /* 折射模式下面板更通透：色调压暗一点保证可读，不再靠重模糊 */
@@ -511,3 +553,41 @@ html.tall body { position: relative; overscroll-behavior: none; }
 html.tall .app { position: absolute; top: 0; left: 0; right: 0; bottom: auto; height: var(--app-h); }
 .diag { margin-top: 14px; font-size: 10.5px; line-height: 1.5; color: rgba(255, 255, 255, 0.28); text-align: center; font-variant-numeric: tabular-nums; user-select: text; -webkit-user-select: text; }
 .lib-bar { row-gap: 12px; }
+
+/* ================= 外观面板 ================= */
+.head-btn { width: 42px; height: 42px; color: #fff; margin-bottom: 3px; }
+/* 选的时候要看得见后面的真背景，所以遮罩很淡、面板也更透 */
+.look-back { background: rgba(4, 4, 8, 0.12); }
+.modal.look { background: linear-gradient(160deg, rgba(60, 60, 74, 0.5), rgba(22, 22, 30, 0.58)); padding-top: 18px; }
+.look-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+.look-top .round-close { margin: 0; }
+.look-row { display: flex; gap: 12px; overflow-x: auto; margin: 0 -22px 20px; padding: 6px 22px 4px; scrollbar-width: none; scroll-snap-type: x proximity; }
+.look-row::-webkit-scrollbar { display: none; }
+.look-tile, .swatch { flex: none; display: grid; justify-items: center; gap: 8px; scroll-snap-align: center; }
+.look-thumb { position: relative; width: 74px; height: 104px; border-radius: 20px; overflow: hidden; display: block; isolation: isolate;
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.2), 0 8px 18px rgba(0, 0, 0, 0.3); transition: box-shadow 0.3s, scale 0.4s var(--spring); }
+.look-thumb::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 0 0 0.5px rgba(255, 255, 255, 0.18); pointer-events: none; }
+.look-tile:active .look-thumb, .swatch:active .swatch-dot { scale: 0.94; }
+.look-tile.on .look-thumb { box-shadow: 0 0 0 2px var(--amb-base, #0a0a12), 0 0 0 4px var(--champagne), 0 10px 24px rgb(var(--tint-b) / 0.35); scale: 1.03; }
+.look-name { font-size: 12.5px; color: var(--text-2); transition: color 0.2s; }
+.on > .look-name { color: #fff; font-weight: 600; }
+/* 色样：一颗有色玻璃珠，颜色就是那套配色自己的三团光 */
+.swatch-dot { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; color: #fff; transition: box-shadow 0.3s, scale 0.4s var(--spring);
+  background: radial-gradient(90% 70% at 50% 0%, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0) 60%), conic-gradient(from 210deg, rgb(var(--amb-1)), rgb(var(--tint-b)), rgb(var(--amb-3)), rgb(var(--amb-2)), rgb(var(--amb-1)));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), inset 0 0 0 0.5px rgba(255, 255, 255, 0.3), inset 0 -10px 14px -8px rgb(var(--tint-a) / 0.7), 0 6px 16px rgba(0, 0, 0, 0.3); }
+.swatch-dot svg { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.5)); animation: cell-pop 0.3s var(--spring); }
+.swatch.on .swatch-dot { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), inset 0 0 0 0.5px rgba(255, 255, 255, 0.3), 0 0 0 2px #15151c, 0 0 0 4px var(--champagne), 0 8px 20px rgb(var(--tint-b) / 0.4); }
+.swatch { min-width: 60px; }
+.switch-row { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 16px; text-align: left; padding: 14px 16px; border-radius: 22px; background: rgba(255, 255, 255, 0.06); box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.12); }
+.switch-row b { display: block; font-size: 15.5px; font-weight: 600; }
+.switch-row small { display: block; font-size: 12.5px; color: var(--text-2); margin-top: 3px; }
+.switch { flex: none; width: 52px; height: 32px; border-radius: 999px; position: relative; background: linear-gradient(180deg, rgba(0, 0, 0, 0.3), rgba(255, 255, 255, 0.08)); box-shadow: inset 0 1.5px 3px rgba(0, 0, 0, 0.35), inset 0 0 0 0.5px rgba(255, 255, 255, 0.16); transition: background 0.3s, box-shadow 0.3s; }
+.switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: radial-gradient(100% 80% at 50% 0%, #fff, #dcdce4); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35), inset 0 -2px 3px rgba(0, 0, 0, 0.08); transition: translate 0.42s var(--spring), width 0.2s; }
+.switch.on { background: linear-gradient(180deg, rgb(var(--tint-a) / 0.6), rgb(var(--tint-b) / 0.75)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), inset 0 0 0 0.5px rgb(var(--tint-a) / 0.4), 0 4px 14px rgb(var(--tint-b) / 0.3); }
+.switch.on::after { translate: 20px 0; }
+.switch-row:active .switch::after { width: 30px; }
+.switch-row:active .switch.on::after { translate: 16px 0; }
+.look-thumb .ambient-veil { display: none; }
+.look-thumb .blob { animation-play-state: paused; }
+.modal.look { background: linear-gradient(160deg, rgba(56, 56, 70, 0.66), rgba(20, 20, 28, 0.74)); }
+.look .set-label { margin-bottom: 4px; }
