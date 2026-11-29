@@ -1,6 +1,7 @@
 // 把歌保存到设备：先把整首取全，再交给系统去存（电脑和安卓直接进“下载”，iPhone 走分享面板里的“存储到文件”）
 import { create } from 'zustand'
 import { getSource } from '../source'
+import { useLibrary } from './library'
 import { artistText, type Track } from './types'
 
 export interface DlState { state: 'loading' | 'ready' | 'done' | 'error'; ratio: number }
@@ -48,6 +49,7 @@ export async function download(track: Track) {
       const blob = await getSource().download(track, (r) => useDownloads.getState().items[id]?.state === 'loading' && mark(id, { state: 'loading', ratio: r }))
       file = new File([blob], fileName(track, blob.type), { type: blob.type || 'audio/mpeg' })
       files.set(id, file)
+      if (!id.startsWith('demo:')) useLibrary.getState().addDownload(track)
     } catch (e) {
       mark(id, { state: 'error', ratio: 0 })
       say((e as Error)?.message || '下载失败，请再试一次')
@@ -56,7 +58,7 @@ export async function download(track: Track) {
   }
   if (await save(file)) {
     mark(id, { state: 'done', ratio: 1 })
-    if (!iOS) say(`已保存：${file.name}`)
+    say(iOS ? '已保存，可在 资料库 → 已下载 里找到' : `已保存到“下载”文件夹：${file.name}`)
   } else {
     mark(id, { state: 'ready', ratio: 1 })
     say('已下好，再点一下这个按钮，选“存储到文件”')

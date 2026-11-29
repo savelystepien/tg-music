@@ -12,7 +12,10 @@ if (standalone && /iP(hone|od)/.test(navigator.userAgent)) {
   const fit = () => {
     const full = matchMedia('(orientation: portrait)').matches ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height)
     const gap = full - innerHeight
-    document.documentElement.style.setProperty('--app-h', gap > 0 && gap < 140 ? `${full}px` : '')
+    const short = gap > 0 && gap < 140
+    document.documentElement.style.setProperty('--app-h', short ? `${full}px` : '')
+    // 固定定位和 overflow:hidden 都是按那个偏短的高度裁切的，所以改成让文档本身撑到屏幕高度
+    document.documentElement.classList.toggle('tall', short)
   }
   fit()
   addEventListener('resize', fit)

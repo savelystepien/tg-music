@@ -161,3 +161,14 @@ export async function fullBlob(key: string, onProgress?: (r: number) => void): P
   if (res) { onProgress?.(1); return res.blob() }
   throw new Error('文件没有取全，请再试一次')
 }
+
+/** 把一首歌从本机缓存里清掉（各个音质都清） */
+export async function dropCached(id: string) {
+  const prefix = cacheKey(`${id}@`)
+  for (const k of [...open.keys()]) if (k.startsWith(`${id}@`)) open.delete(k)
+  for (const k of [...blobs.keys()]) if (k.startsWith(`${id}@`)) { URL.revokeObjectURL(blobs.get(k)!); blobs.delete(k) }
+  try {
+    const cache = await caches.open(CACHE)
+    for (const req of await cache.keys()) if (new URL(req.url).pathname.includes(prefix)) await cache.delete(req)
+  } catch { /* 没有缓存可清 */ }
+}

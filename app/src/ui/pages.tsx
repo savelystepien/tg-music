@@ -4,6 +4,7 @@ import { usePlayer } from '../lib/player'
 import type { Track } from '../lib/types'
 import { artistText } from '../lib/types'
 import { getSource } from '../source'
+import { dropCached } from '../tg/stream'
 import { demoTracks } from '../source/mock'
 import { Cover } from './Cover'
 import { GlassTabs } from './glass'
@@ -148,15 +149,21 @@ export function SearchPage({ initial, sourceKey }: { initial: string; sourceKey:
 export function LibraryPage() {
   const favorites = useLibrary((s) => s.favorites)
   const recents = useLibrary((s) => s.recents)
-  const [tab, setTab] = useState<'fav' | 'recent'>('fav')
+  const downloads = useLibrary((s) => s.downloads)
+  const [tab, setTab] = useState<'fav' | 'dl' | 'recent'>('fav')
   const play = usePlayer((s) => s.play)
   const setShuffle = usePlayer((s) => s.setShuffle)
-  const list = tab === 'fav' ? favorites : recents
+  const list = tab === 'fav' ? favorites : tab === 'dl' ? downloads : recents
+  const remove = (t: Track) => {
+    if (tab === 'recent') return useLibrary.getState().removeRecent(t.id)
+    useLibrary.getState().removeDownload(t.id)
+    void dropCached(t.id)
+  }
   return (
     <div className="page">
       <header className="page-head"><h1>资料库</h1></header>
       <div className="lib-bar">
-        <GlassTabs className="glass" label="资料库分类" items={[{ id: 'fav', label: `收藏${favorites.length ? ` ${favorites.length}` : ''}` }, { id: 'recent', label: '最近播放' }]} value={tab} onChange={setTab} />
+        <GlassTabs className="glass" label="资料库分类" items={[{ id: 'fav', label: `收藏${favorites.length ? ` ${favorites.length}` : ''}` }, { id: 'dl', label: `已下载${downloads.length ? ` ${downloads.length}` : ''}` }, { id: 'recent', label: '最近播放' }]} value={tab} onChange={setTab} />
         {!!list.length && (
           <div className="actions">
             <button className="pill glass spot" onClick={() => { setShuffle(false); play(list, 0) }}><Play size={16} />播放</button>
@@ -165,9 +172,9 @@ export function LibraryPage() {
           </div>
         )}
       </div>
-      <div className="list" key={tab}>{list.map((t, i) => <TrackRow key={t.id} track={t} list={list} index={i} showHeart={tab === 'fav'} onRemove={tab === 'recent' ? () => useLibrary.getState().removeRecent(t.id) : undefined} />)}</div>
-      {!list.length && <div className="empty">{tab === 'fav' ? '点歌曲右侧的心形，把喜欢的歌收进这里' : '还没有播放记录'}</div>}
-      <p className="hint foot">资料库只保存在这台设备上。</p>
+      <div className="list" key={tab}>{list.map((t, i) => <TrackRow key={t.id} track={t} list={list} index={i} showHeart={tab === 'fav'} onRemove={tab === 'fav' ? undefined : () => remove(t)} />)}</div>
+      {!list.length && <div className="empty">{tab === 'fav' ? '点歌曲右侧的心形，把喜欢的歌收进这里' : tab === 'dl' ? '点歌曲右侧的下载按钮，下好的歌会出现在这里' : '还没有播放记录'}</div>}
+      <p className="hint foot">{tab === 'dl' && list.length ? '这些歌已存在本机，再听不用重新下载。导出的文件在你保存时选的位置：iPhone 在“文件”App，电脑和安卓在“下载”文件夹。点下载按钮可以再导出一次。' : '资料库只保存在这台设备上。'}</p>
     </div>
   )
 }

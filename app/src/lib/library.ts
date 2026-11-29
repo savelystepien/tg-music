@@ -7,11 +7,14 @@ interface LibraryState {
   ready: boolean
   favorites: Track[]
   recents: Track[]
+  downloads: Track[]
   searches: string[]
   isFavorite(id: string): boolean
   toggleFavorite(t: Track): void
   pushRecent(t: Track): void
   removeRecent(id: string): void
+  addDownload(t: Track): void
+  removeDownload(id: string): void
   clearRecents(): void
   pushSearch(q: string): void
   clearSearches(): void
@@ -25,13 +28,14 @@ const clean = (t: Track): Track => (t.cover?.startsWith('blob:') ? { ...t, cover
 
 export const useLibrary = create<LibraryState>((set, get) => {
   const save = () => {
-    const { favorites, recents, searches } = get()
-    void idbSet(KEY, { favorites: favorites.map(clean), recents: recents.map(clean), searches })
+    const { favorites, recents, downloads, searches } = get()
+    void idbSet(KEY, { favorites: favorites.map(clean), recents: recents.map(clean), downloads: downloads.map(clean), searches })
   }
   return {
     ready: false,
     favorites: [],
     recents: [],
+    downloads: [],
     searches: [],
     isFavorite: (id) => get().favorites.some((t) => t.id === id),
     toggleFavorite(t) {
@@ -44,6 +48,8 @@ export const useLibrary = create<LibraryState>((set, get) => {
       save()
     },
     removeRecent(id) { set((s) => ({ recents: s.recents.filter((x) => x.id !== id) })); save() },
+    addDownload(t) { set((s) => ({ downloads: [t, ...s.downloads.filter((x) => x.id !== t.id)] })); save() },
+    removeDownload(id) { set((s) => ({ downloads: s.downloads.filter((x) => x.id !== id) })); save() },
     clearRecents() { set({ recents: [] }); save() },
     pushSearch(q) {
       const v = q.trim()
@@ -54,14 +60,14 @@ export const useLibrary = create<LibraryState>((set, get) => {
     clearSearches() { set({ searches: [] }); save() },
     patchTrack(id, patch) {
       const apply = (list: Track[]) => list.map((t) => (t.id === id ? { ...t, ...patch } : t))
-      set((s) => ({ favorites: apply(s.favorites), recents: apply(s.recents) }))
+      set((s) => ({ favorites: apply(s.favorites), recents: apply(s.recents), downloads: apply(s.downloads) }))
     },
   }
 })
 
 export async function loadLibrary() {
   const data = (await idbGet(KEY).catch(() => null)) as Partial<LibraryState> | null
-  useLibrary.setState({ ready: true, favorites: data?.favorites ?? [], recents: (data?.recents ?? []).filter((t) => !isDemo(t)), searches: data?.searches ?? [] })
+  useLibrary.setState({ ready: true, favorites: data?.favorites ?? [], recents: (data?.recents ?? []).filter((t) => !isDemo(t)), downloads: data?.downloads ?? [], searches: data?.searches ?? [] })
 }
 
 if (import.meta.env.DEV) (window as unknown as { __lib: typeof useLibrary }).__lib = useLibrary // 只在开发时暴露，方便预览

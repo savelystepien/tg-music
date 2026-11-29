@@ -504,3 +504,10 @@ main::-webkit-scrollbar { display: none; }
   translate: -50% -140%; opacity: 0; transition: translate 0.45s var(--spring), opacity 0.3s; }
 .toast.show { translate: -50% 0; opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .shelf.editing .card-wrap, .dl-ready { animation: none; } }
+
+/* iPhone 主屏幕模式：系统给的视口比屏幕短时（main.tsx 判断），让文档自己撑满整块屏幕，不再靠固定定位 */
+html.tall, html.tall body, html.tall #root { height: var(--app-h); min-height: var(--app-h); overflow: visible; }
+html.tall body { position: relative; overscroll-behavior: none; }
+html.tall .app { position: absolute; top: 0; left: 0; right: 0; bottom: auto; height: var(--app-h); }
+.diag { margin-top: 14px; font-size: 10.5px; line-height: 1.5; color: rgba(255, 255, 255, 0.28); text-align: center; font-variant-numeric: tabular-nums; user-select: text; -webkit-user-select: text; }
+.lib-bar { row-gap: 12px; }

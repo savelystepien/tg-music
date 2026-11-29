@@ -24,7 +24,7 @@ export function TrackRow({ track, list, index, showHeart = true, onRemove }: { t
         <div className="row-sub">{artistText(track)}{track.album ? ` · ${track.album}` : ''}</div>
       </div>
       <DownloadButton track={track} className="icon-btn row-btn" />
-      {onRemove && <button className="icon-btn row-btn" aria-label="从最近播放中移除" onClick={(e) => { e.stopPropagation(); onRemove() }}><Close size={17} /></button>}
+      {onRemove && <button className="icon-btn row-btn" aria-label="移除" onClick={(e) => { e.stopPropagation(); onRemove() }}><Close size={17} /></button>}
       {showHeart && (
         <button className={`icon-btn row-btn row-heart ${fav ? 'on' : ''}`} aria-label={fav ? '取消收藏' : '收藏'} onClick={(e) => { e.stopPropagation(); toggleFavorite(track) }}>
           <Heart size={20} filled={fav} />

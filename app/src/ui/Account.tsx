@@ -192,6 +192,7 @@ export function AccountSheet({ onClose }: { onClose: () => void }) {
       <p className="set-note">{QUALITIES.find((q) => q.id === quality)?.note}。对之后播放的歌生效；个别平台没有对应音质时会给最接近的。</p>
       <button className="pill danger glass" onClick={() => void logout()}>退出登录</button>
       <div className="note">退出后会清除这台设备上保存的登录凭证，收藏和播放记录不受影响。</div>
+      <p className="diag">屏幕 {screen.width}×{screen.height} · 窗口 {innerWidth}×{innerHeight} · 可视 {Math.round(visualViewport?.height ?? 0)} · 文档 {document.documentElement.clientHeight} · {document.documentElement.classList.contains('tall') ? '已撑满' : '默认'} · {(navigator as { standalone?: boolean }).standalone ? '主屏幕' : '浏览器'}</p>
     </>)
   } else if (step === 'password') {
     body = (
