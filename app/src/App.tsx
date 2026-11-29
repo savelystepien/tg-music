@@ -11,7 +11,7 @@ import { useLook } from './lib/theme'
 import { AccountSheet } from './ui/Account'
 import { AppearanceSheet, Backdrop } from './ui/Appearance'
 import { Dock } from './ui/Dock'
-import { Home, Library, Search, User } from './ui/icons'
+import { Home, Library, Palette, Search } from './ui/icons'
 import { MiniPlayer } from './ui/MiniPlayer'
 import { NowPlaying, SidePanel } from './ui/NowPlaying'
 import { HomePage, LibraryPage, SearchPage } from './ui/pages'
@@ -33,7 +33,6 @@ export default function App() {
   const [sheet, setSheet] = useState(false)
   const [look, setLookOpen] = useState(false)
   const hasTrack = usePlayer((s) => s.index >= 0)
-  const me = useAuth((s) => s.me)
   const signedIn = useAuth((s) => s.step === 'in')
   useEffect(() => { void loadLibrary(); void restore() }, [])
   // 渲染时就切好音源，子页面拿到的一定是当前的
@@ -41,16 +40,16 @@ export default function App() {
   useEffect(() => { if (signedIn) { void initStreaming(); warmUp() } }, [signedIn])
 
   const goSearch = (q?: string) => { setQuery(q ?? ''); setTab('search') }
-  const pick = (id: string) => (id === 'account' ? setSheet(true) : setTab(id as Tab))
+  const pick = (id: string) => (id === 'look' ? setLookOpen(true) : setTab(id as Tab))
 
   return (
     <div className={`app ${hasTrack ? 'has-mini' : ''}`}>
       <Ambient />
       <div className="layout">
         <main>
-          <div hidden={tab !== 'home'}><HomePage demo={!signedIn} onSearch={goSearch} onLook={() => setLookOpen(true)} /></div>
-          <div hidden={tab !== 'search'}><SearchPage initial={query} sourceKey={signedIn ? 'tg' : 'demo'} /></div>
-          <div hidden={tab !== 'library'}><LibraryPage /></div>
+          <div hidden={tab !== 'home'}><HomePage demo={!signedIn} onSearch={goSearch} onAccount={() => setSheet(true)} /></div>
+          <div hidden={tab !== 'search'}><SearchPage initial={query} sourceKey={signedIn ? 'tg' : 'demo'} onAccount={() => setSheet(true)} /></div>
+          <div hidden={tab !== 'library'}><LibraryPage onAccount={() => setSheet(true)} /></div>
         </main>
         <SidePanel />
       </div>
@@ -58,9 +57,9 @@ export default function App() {
         <MiniPlayer />
         <Dock active={tab} onPick={pick} items={[
           { id: 'home', label: '现在就听', icon: <Home size={24} /> },
-          { id: 'search', label: '搜索', icon: <Search size={24} /> },
+          { id: 'look', label: '外观', icon: <Palette size={24} /> },
           { id: 'library', label: '资料库', icon: <Library size={24} /> },
-          { id: 'account', label: me ? `账号：${me.name}` : '登录', icon: me ? <span className="dock-me">{me.name.slice(0, 1)}</span> : <User size={24} />, badge: !signedIn },
+          { id: 'search', label: '搜索', icon: <Search size={24} /> },
         ]} />
       </div>
       <NowPlaying />

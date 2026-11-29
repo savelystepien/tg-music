@@ -137,7 +137,7 @@ export function AccountSheet({ onClose }: { onClose: () => void }) {
 
   // 从停靠栏的账号图标原位展开
   useLayoutEffect(() => {
-    const a = modal.current && expandFrom(modal.current, originRect('dock-account'), true, 26)
+    const a = modal.current && expandFrom(modal.current, originRect('account'), true, 26)
     a?.finished.then(() => a.cancel()).catch(() => {})
   }, [])
   // 登录成功后稍等一下自动收起
@@ -168,7 +168,7 @@ export function AccountSheet({ onClose }: { onClose: () => void }) {
     if (closing.current) return
     closing.current = true
     if (step !== 'in' && step !== 'unknown') cancelLogin('out')
-    const a = modal.current && expandFrom(modal.current, originRect('dock-account'), false, 26)
+    const a = modal.current && expandFrom(modal.current, originRect('account'), false, 26)
     if (a) a.finished.then(onClose).catch(onClose)
     else onClose()
   }

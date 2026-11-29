@@ -19,13 +19,13 @@ export function AppearanceSheet({ onClose }: { onClose: () => void }) {
   const modal = useRef<HTMLDivElement>(null)
   const closing = useRef(false)
   useLayoutEffect(() => {
-    const a = modal.current && expandFrom(modal.current, originRect('look'), true, 26)
+    const a = modal.current && expandFrom(modal.current, originRect('dock-look'), true, 26)
     a?.finished.then(() => a.cancel()).catch(() => {})
   }, [])
   const close = () => {
     if (closing.current) return
     closing.current = true
-    const a = modal.current && expandFrom(modal.current, originRect('look'), false, 26)
+    const a = modal.current && expandFrom(modal.current, originRect('dock-look'), false, 26)
     if (a) a.finished.then(onClose).catch(onClose)
     else onClose()
   }

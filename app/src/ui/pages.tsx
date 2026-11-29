@@ -8,7 +8,20 @@ import { dropCached } from '../tg/stream'
 import { demoTracks } from '../source/mock'
 import { Cover } from './Cover'
 import { GlassTabs } from './glass'
-import { Close, Palette, Play, Search as SearchIcon, Shuffle } from './icons'
+import { Close, Play, Search as SearchIcon, Shuffle, User } from './icons'
+import { useAuth } from '../tg/client'
+
+/** 右上角的账号头像：登录后是名字的第一个字，没登录是人像加一个小红点 */
+function AccountButton({ onClick }: { onClick: () => void }) {
+  const me = useAuth((s) => s.me)
+  const signedIn = useAuth((s) => s.step === 'in')
+  return (
+    <button className={`head-me${me ? ' in' : ''}`} data-origin="account" aria-label={me ? `账号：${me.name}` : '登录'} onClick={onClick}>
+      <span>{me ? me.name.slice(0, 1) : <User size={22} />}</span>
+      {!signedIn && <i className="dock-badge" />}
+    </button>
+  )
+}
 
 /** 点第一下变成确认，三秒内再点才执行，免得手滑清空 */
 function ConfirmLink({ label, onConfirm }: { label: string; onConfirm: () => void }) {
@@ -51,18 +64,18 @@ function Shelf({ title, tracks, onRemove, onClear }: { title: string; tracks: Tr
 
 const hello = () => { const h = new Date().getHours(); return h < 5 ? '夜深了' : h < 11 ? '早上好' : h < 14 ? '中午好' : h < 18 ? '下午好' : '晚上好' }
 
-export function HomePage({ demo, onSearch, onLook }: { demo: boolean; onSearch: (q?: string) => void; onLook: () => void }) {
+export function HomePage({ demo, onSearch, onAccount }: { demo: boolean; onSearch: (q?: string) => void; onAccount: () => void }) {
   const recents = useLibrary((s) => s.recents)
   const favorites = useLibrary((s) => s.favorites)
   const searches = useLibrary((s) => s.searches)
   const empty = !recents.length && !favorites.length
   return (
     <div className="page">
-      <header className="page-head"><div><div className="eyebrow">{hello()}</div><h1>现在就听</h1></div><button className="round head-btn" data-origin="look" aria-label="外观" title="外观" onClick={onLook}><Palette size={20} /></button></header>
+      <header className="page-head"><div><div className="eyebrow">{hello()}</div><h1>现在就听</h1></div><AccountButton onClick={onAccount} /></header>
       {(empty || demo) && (
         <div className="hero glass spot">
           <div className="hero-title">{demo ? '欢迎来到音乐小屋' : '想听什么？'}</div>
-          <div className="hero-sub">{demo ? '现在是演示模式，曲目由浏览器合成。点右下角的账号图标登录 Telegram，就能搜索八个平台的歌。' : '搜索歌名或歌手，点一下就播放。'}</div>
+          <div className="hero-sub">{demo ? '现在是演示模式，曲目由浏览器合成。点右上角的头像登录 Telegram，就能搜索八个平台的歌。' : '搜索歌名或歌手，点一下就播放。'}</div>
           <button className="pill primary spot" onClick={() => onSearch()}><SearchIcon size={18} />去搜索</button>
         </div>
       )}
@@ -87,7 +100,7 @@ function Skeletons({ count, leaving }: { count: number; leaving?: boolean }) {
   )
 }
 
-export function SearchPage({ initial, sourceKey }: { initial: string; sourceKey: string }) {
+export function SearchPage({ initial, sourceKey, onAccount }: { initial: string; sourceKey: string; onAccount: () => void }) {
   const platforms = getSource().platforms
   const [text, setText] = useState(initial)
   const [query, setQuery] = useState(initial)
@@ -122,7 +135,7 @@ export function SearchPage({ initial, sourceKey }: { initial: string; sourceKey:
   const name = platforms.find((p) => p.id === platform)?.name ?? ''
   return (
     <div className="page">
-      <header className="page-head"><h1>搜索</h1></header>
+      <header className="page-head"><h1>搜索</h1><AccountButton onClick={onAccount} /></header>
       <form className="search-box glass" onSubmit={(e) => { e.preventDefault(); setQuery(text); input.current?.blur() }}>
         <SearchIcon size={18} />
         <input ref={input} value={text} onChange={(e) => setText(e.target.value)} placeholder="歌名、歌手" enterKeyHint="search" autoCapitalize="off" autoCorrect="off" />
@@ -146,7 +159,7 @@ export function SearchPage({ initial, sourceKey }: { initial: string; sourceKey:
   )
 }
 
-export function LibraryPage() {
+export function LibraryPage({ onAccount }: { onAccount: () => void }) {
   const favorites = useLibrary((s) => s.favorites)
   const recents = useLibrary((s) => s.recents)
   const downloads = useLibrary((s) => s.downloads)
@@ -161,7 +174,7 @@ export function LibraryPage() {
   }
   return (
     <div className="page">
-      <header className="page-head"><h1>资料库</h1></header>
+      <header className="page-head"><h1>资料库</h1><AccountButton onClick={onAccount} /></header>
       <div className="lib-bar">
         <GlassTabs className="glass" label="资料库分类" items={[{ id: 'fav', label: `收藏${favorites.length ? ` ${favorites.length}` : ''}` }, { id: 'dl', label: `已下载${downloads.length ? ` ${downloads.length}` : ''}` }, { id: 'recent', label: '最近播放' }]} value={tab} onChange={setTab} />
         {!!list.length && (
