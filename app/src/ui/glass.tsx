@@ -25,6 +25,7 @@ export function useLiquidPill(box: RefObject<HTMLElement | null>, pill: RefObjec
     if (!p) return
     const w = Math.max(10, s.x2 - s.x1), rest = Math.max(10, s.t2 - s.t1)
     p.style.left = `${s.x1.toFixed(2)}px`
+    p.style.setProperty('--px', `${s.x1.toFixed(2)}px`) // 克隆模式的折射靠它对齐画面
     p.style.width = `${w.toFixed(2)}px`
     p.style.setProperty('--lift', s.lift.toFixed(4))
     p.style.setProperty('--sy', Math.max(0.74, Math.min(1.14, 1 - ((w - rest) / rest) * 0.2)).toFixed(4))

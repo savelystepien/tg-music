@@ -365,57 +365,20 @@ main::-webkit-scrollbar { display: none; }
 .lens .dock-pill::after { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; background: conic-gradient(from 210deg, rgba(255, 190, 210, 0.75), rgba(255, 255, 255, 0.9), rgba(170, 220, 255, 0.75), rgba(255, 245, 200, 0.6), rgba(200, 255, 230, 0.7), rgba(255, 190, 210, 0.75)); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); opacity: 0; transition: opacity 0.3s; }
 .lens .dragging .dock-pill::after { opacity: 0.85; }
 
-/* Safari / iPhone：WebKit 不支持 backdrop-filter 里的 SVG 位移贴图。
-   这里让边缘层稍微放大后再裁切，下层的图标和色块会像透过凸面玻璃一样被推向外沿；
-   三色柔光和高光负责色散，主层的系统实时模糊保证后面的内容仍然看得清。 */
-.gpill[data-soft-lens], .dock-bg[data-soft-lens], .mini[data-soft-lens] {
-  isolation: isolate;
-  overflow: hidden;
-  -webkit-backdrop-filter: blur(5px) saturate(205%) contrast(1.06) brightness(1.08);
-  backdrop-filter: blur(5px) saturate(205%) contrast(1.06) brightness(1.08);
-}
-.gpill[data-soft-lens]::before, .dock-bg[data-soft-lens]::before, .mini[data-soft-lens]::before {
-  content: '';
-  position: absolute;
-  inset: -7%;
-  z-index: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  transform: scale(1.055, 1.035);
-  transform-origin: center;
-  -webkit-backdrop-filter: blur(0.35px) saturate(245%) contrast(1.1) brightness(1.1);
-  backdrop-filter: blur(0.35px) saturate(245%) contrast(1.1) brightness(1.1);
-  -webkit-mask-image: radial-gradient(ellipse at center, transparent 42%, rgba(0, 0, 0, 0.25) 58%, #000 76%);
-  mask-image: radial-gradient(ellipse at center, transparent 42%, rgba(0, 0, 0, 0.25) 58%, #000 76%);
-}
-.gpill[data-soft-lens]::after, .dock-bg[data-soft-lens]::after, .mini[data-soft-lens]::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  background:
-    radial-gradient(ellipse 28% 100% at 3% 50%, rgba(255, 104, 151, 0.36), transparent 74%),
-    radial-gradient(ellipse 32% 55% at 50% -12%, rgba(255, 245, 221, 0.5), transparent 76%),
-    radial-gradient(ellipse 28% 100% at 97% 50%, rgba(101, 194, 255, 0.34), transparent 74%);
-  box-shadow:
-    inset 0 1px 0.5px rgba(255, 255, 255, 0.72),
-    inset 0 -1px 0.5px rgba(180, 225, 255, 0.38),
-    inset 0 0 0 0.6px rgba(255, 255, 255, 0.22),
-    inset 0 0 18px rgba(255, 255, 255, 0.08);
-  mix-blend-mode: screen;
-  opacity: 0.78;
-}
-.dock-inner.dragging .dock-pill[data-soft-lens] {
-  -webkit-backdrop-filter: blur(3px) saturate(225%) contrast(1.09) brightness(1.12);
-  backdrop-filter: blur(3px) saturate(225%) contrast(1.09) brightness(1.12);
-  box-shadow:
-    inset 0 1.5px 0.5px rgba(255, 255, 255, 0.8),
-    inset 0 -1px 1px rgba(153, 218, 255, 0.52),
-    0 10px 24px rgba(0, 0, 0, 0.3),
-    0 0 18px rgba(255, 184, 204, 0.16);
-}
+/* ---------- Safari / iPhone 的折射：玻璃里放一份对齐的页面克隆，对它做位移和色散（见 lens.ts） ---------- */
+.lens-mirror { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; z-index: 0; contain: layout style; }
+.lens-mirror::after { content: ''; position: absolute; inset: 0; background: var(--mirror-tint, transparent); }
+.lens-mirror *, .lens-mirror *::before, .lens-mirror *::after { animation: none !important; transition: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+.lens-stage { position: absolute; left: 0; top: 0; width: 100vw; height: 100vh; transform: translate(calc(var(--bx, 0px) - var(--px, 0px) - var(--dx, 0px)), var(--by, 0px)); }
+.lens-main { position: absolute; overflow: hidden; }
+.lens-scroll { will-change: transform; }
+.lens-icons { position: absolute; }
+/* 胶囊浮到图标上方当透镜；自己的底色改由克隆层上面的那层薄色来给 */
+.mirror .dock-pill { z-index: 2; --mirror-tint: linear-gradient(180deg, rgb(var(--tint-a) / 0.2), rgb(var(--tint-b) / 0.1) 55%, rgb(var(--tint-b) / 0.2)); }
+.mirror .dock-bg { --mirror-tint: linear-gradient(135deg, rgba(48, 48, 60, 0.34), rgba(14, 14, 20, 0.36)); }
+.mirror .mini { isolation: isolate; --mirror-tint: linear-gradient(135deg, rgba(48, 48, 60, 0.4), rgba(14, 14, 20, 0.44)); }
+.mirror .mini .lens-mirror { z-index: -1; }
+.mirror .dock-item, .mirror .mini { text-shadow: 0 1px 6px rgba(0, 0, 0, 0.45); }
 
 /* ================= 统一的液态玻璃按钮 ================= */
 /* 无色玻璃：顶部一道弧形高光 + 上亮下暗的通透底 + 底部内侧一圈聚光；按下时像水滴一样被压扁再弹回 */
