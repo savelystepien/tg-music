@@ -16,8 +16,10 @@ interface AuthState {
   error: string
   busy: boolean
   me: { name: string; username?: string } | null
+  /** 验证码发到了哪里 */
+  via: 'app' | 'sms' | ''
 }
-export const useAuth = create<AuthState>(() => ({ step: 'unknown', qr: null, hint: '', error: '', busy: false, me: null }))
+export const useAuth = create<AuthState>(() => ({ step: 'unknown', qr: null, hint: '', error: '', busy: false, me: null, via: '' }))
 const put = (p: Partial<AuthState>) => useAuth.setState(p)
 
 let clientP: Promise<TelegramClient> | null = null
@@ -64,7 +66,8 @@ async function finish(client: TelegramClient) {
 
 /** 启动时调用：有保存的登录就直接恢复 */
 export async function restore() {
-  if (!configured || !localStorage.getItem(SESSION_KEY)) return put({ step: 'out' })
+  if (!configured) return put({ step: 'out' })
+  if (!localStorage.getItem(SESSION_KEY)) { put({ step: 'out' }); void getClient().catch(() => {}); return }
   put({ step: 'connecting' })
   try {
     const client = await getClient()
@@ -101,29 +104,62 @@ export async function loginWithQr() {
   }
 }
 
+// 手机号登录分步做（不用 GramJS 的一条龙流程），这样能知道验证码发到了哪里，也能要求改发短信
+let pendingCode: { phone: string; hash: string } | null = null
+
 export async function loginWithPhone(phone: string) {
   const my = ++run
   put({ busy: true, error: '' })
   try {
     const client = await getClient()
-    await client.start({
-      phoneNumber: async () => phone,
-      phoneCode: () => ask('code'),
-      password: (hint) => ask('password', hint || ''),
-      onError: async (e) => {
-        const m = String((e as Error)?.message)
-        if (my === run) put({ error: message(e), busy: false })
-        // 验证码或密码输错可以重试，其余错误直接中止
-        return my !== run || !/PHONE_CODE_INVALID|PASSWORD_HASH_INVALID/.test(m)
-      },
-    })
+    const sent = await client.sendCode({ apiId: API_ID, apiHash: API_HASH }, phone)
+    if (my !== run) return
+    pendingCode = { phone, hash: sent.phoneCodeHash }
+    put({ via: sent.isCodeViaApp ? 'app' : 'sms' })
+    const { Api } = await import('telegram')
+    for (;;) {
+      const code = await ask('code')
+      if (my !== run) return
+      try {
+        await client.invoke(new Api.auth.SignIn({ phoneNumber: phone, phoneCodeHash: pendingCode.hash, phoneCode: code.trim() }))
+        break
+      } catch (e) {
+        const m = String((e as { errorMessage?: string })?.errorMessage || (e as Error)?.message)
+        if (/SESSION_PASSWORD_NEEDED/.test(m)) {
+          await client.signInWithPassword({ apiId: API_ID, apiHash: API_HASH }, {
+            password: (hint) => ask('password', hint || ''),
+            onError: async (err) => { if (my === run) put({ error: message(err), busy: false }); return my !== run || !/PASSWORD_HASH_INVALID/.test(String((err as Error)?.message)) },
+          })
+          break
+        }
+        if (/PHONE_CODE_INVALID/.test(m)) { put({ error: message(e), busy: false }); continue }
+        throw e
+      }
+    }
+    pendingCode = null
     if (my === run) await finish(client)
   } catch (e) {
-    if (my === run) put({ step: 'phone', error: useAuth.getState().error || message(e), busy: false })
+    if (my === run) put({ step: 'phone', error: message(e), busy: false })
   }
 }
 
-export function cancelLogin(step: AuthStep = 'out') { run++; answer = null; put({ step, qr: null, error: '', busy: false }) }
+/** 验证码没收到：让 Telegram 换一种方式再发一次（通常是短信） */
+export async function resendCode() {
+  if (!pendingCode) return
+  put({ error: '' })
+  try {
+    const client = await getClient()
+    const { Api } = await import('telegram')
+    const r = (await client.invoke(new Api.auth.ResendCode({ phoneNumber: pendingCode.phone, phoneCodeHash: pendingCode.hash }))) as { phoneCodeHash?: string; type?: { className?: string } }
+    if (r.phoneCodeHash) pendingCode.hash = r.phoneCodeHash
+    put({ via: /App/.test(r.type?.className || '') ? 'app' : 'sms' })
+  } catch (e) {
+    const m = String((e as { errorMessage?: string })?.errorMessage || (e as Error)?.message)
+    put({ error: /SEND_CODE_UNAVAILABLE/.test(m) ? 'Telegram 不提供别的发送方式，请到 Telegram 应用里查看验证码' : message(e) })
+  }
+}
+
+export function cancelLogin(step: AuthStep = 'out') { run++; answer = null; pendingCode = null; put({ step, qr: null, error: '', busy: false }) }
 
 export async function logout() {
   try {

@@ -1,6 +1,6 @@
 import qrcode from 'qrcode-generator'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { cancelLogin, configured, loginWithPhone, loginWithQr, logout, submit, useAuth } from '../tg/client'
+import { cancelLogin, configured, loginWithPhone, loginWithQr, logout, resendCode, submit, useAuth } from '../tg/client'
 import { getQuality, QUALITIES, setQuality, type Quality } from '../tg/source'
 import { expandFrom, GlassTabs, originRect } from './glass'
 import { Close } from './icons'
@@ -18,7 +18,7 @@ function Qr({ value }: { value: string }) {
 const isPhone = () => matchMedia('(pointer: coarse)').matches && innerWidth < 700
 
 export function AccountSheet({ onClose }: { onClose: () => void }) {
-  const { step, qr, hint, error, busy, me } = useAuth()
+  const { step, qr, hint, error, busy, me, via } = useAuth()
   const [mode, setMode] = useState<'qr' | 'phone'>(isPhone() ? 'phone' : 'qr')
   const [phone, setPhone] = useState('+86')
   const [value, setValue] = useState('')
@@ -75,10 +75,11 @@ export function AccountSheet({ onClose }: { onClose: () => void }) {
     body = (
       <form onSubmit={(e) => { e.preventDefault(); if (value) submit(value) }}>
         <h2>{pw ? '两步验证' : '输入验证码'}</h2>
-        <p className="lead">{pw ? `你的账号开启了两步验证，请输入密码${hint ? `（提示：${hint}）` : ''}。` : 'Telegram 已把验证码发到你的 Telegram 应用或短信里。'}</p>
+        <p className="lead">{pw ? `你的账号开启了两步验证，请输入密码${hint ? `（提示：${hint}）` : ''}。` : via === 'app' ? '验证码不是短信：请打开手机或电脑上的 Telegram，在名为“Telegram”的官方聊天里查看，一般几秒内就到。' : '验证码已通过短信发出，国内号码有时要等一两分钟。'}</p>
         <input className="field" autoFocus value={value} onChange={(e) => setValue(e.target.value)} type={pw ? 'password' : 'text'} inputMode={pw ? undefined : 'numeric'} autoComplete={pw ? 'current-password' : 'one-time-code'} placeholder={pw ? '密码' : '验证码'} />
         {error && <p className="form-error">{error}</p>}
         <button className="pill primary spot" disabled={busy || !value}>{busy ? '正在验证…' : '继续'}</button>
+        {!pw && <button type="button" className="link" onClick={() => void resendCode()}>{via === 'app' ? '没收到？改发短信' : '没收到？重新发送'}</button>}
         <button type="button" className="link" onClick={() => pick(mode)}>重新开始</button>
       </form>
     )

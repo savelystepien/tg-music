@@ -26,14 +26,46 @@ const hash = (s: string) => {
   return h >>> 0
 }
 
-/** 按名字生成一张渐变封面（SVG data 地址） */
+// 占位封面：按名字从几套配色和几种版式里各挑一个，画成一张像唱片封套的图。
+// 配色是成套挑好的（深底 + 主色 + 点缀色），不随机取色，所以不会出现脏颜色。
+const PALETTES: [string, string, string, string][] = [
+  ['#1b1026', '#e86a92', '#f6c9b3', '#fff4e8'], // 夜玫瑰
+  ['#0f1c2e', '#3f7cd6', '#a9d6ff', '#f3f8ff'], // 深海蓝
+  ['#1f1710', '#d98a3d', '#f5d7a1', '#fff8ea'], // 琥珀
+  ['#0e211c', '#2fa58a', '#b8ecd7', '#f1fff9'], // 松石
+  ['#241225', '#9b5de5', '#f2b5ff', '#fdf3ff'], // 紫藤
+  ['#22110f', '#d9523f', '#ffc2a8', '#fff3ec'], // 赭红
+  ['#141a24', '#8d9bb5', '#dfe6f2', '#ffffff'], // 银灰
+  ['#1a1d10', '#a4b23c', '#eef0b0', '#fcffe9'], // 橄榄
+]
+
+/** 按名字生成一张占位封面（SVG data 地址） */
 export function gradientCover(seed: string): string {
-  const h = hash(seed)
-  const a = h % 360
-  const b = (a + 40 + ((h >> 9) % 80)) % 360
-  const x = 20 + ((h >> 5) % 60)
-  const y = 20 + ((h >> 13) % 60)
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${a} 72% 56%)"/><stop offset="1" stop-color="hsl(${b} 68% 34%)"/></linearGradient><radialGradient id="r" cx="${x}%" cy="${y}%" r="60%"><stop offset="0" stop-color="#fff" stop-opacity=".38"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs><rect width="300" height="300" fill="url(#g)"/><rect width="300" height="300" fill="url(#r)"/><circle cx="${300 - x * 3}" cy="${300 - y * 2.2}" r="${40 + (h % 50)}" fill="#000" opacity=".12"/></svg>`
+  const h = hash(seed || '·')
+  const [bg, main, soft, light] = PALETTES[h % PALETTES.length]
+  const kind = (h >>> 5) % 4
+  const r = (n: number, lo: number, hi: number) => lo + ((h >>> n) % 1000) / 1000 * (hi - lo)
+  const glyph = [...(seed.trim() || '♪')][0].replace(/[<>&"']/g, '♪')
+  let art = ''
+  if (kind === 0) {
+    // 日出：一轮大圆压在地平线上，下面几道渐细的横纹
+    const cy = r(7, 150, 178)
+    const lines = Array.from({ length: 6 }, (_, i) => `<rect x="0" y="${cy + 14 + i * 20}" width="300" height="${11 - i * 1.6}" fill="${bg}"/>`).join('')
+    art = `<circle cx="150" cy="${cy}" r="${r(11, 82, 98)}" fill="url(#m)"/>${lines}`
+  } else if (kind === 1) {
+    // 唱片：偏出画面的同心圆
+    const cx = r(7, 190, 250), cy = r(13, 190, 250)
+    art = Array.from({ length: 9 }, (_, i) => `<circle cx="${cx}" cy="${cy}" r="${30 + i * 24}" fill="none" stroke="${i % 3 === 0 ? soft : main}" stroke-width="${i % 3 === 0 ? 2.2 : 1}" opacity="${0.85 - i * 0.07}"/>`).join('') + `<circle cx="${cx}" cy="${cy}" r="16" fill="${soft}"/>`
+  } else if (kind === 2) {
+    // 斜带：三条宽窄不一的斜向色带
+    const a = r(9, -34, -22)
+    art = `<g transform="rotate(${a} 150 150)"><rect x="-80" y="${r(3, 70, 96)}" width="460" height="64" fill="url(#m)"/><rect x="-80" y="${r(15, 152, 170)}" width="460" height="22" fill="${soft}" opacity=".9"/><rect x="-80" y="${r(17, 190, 204)}" width="460" height="6" fill="${light}" opacity=".8"/></g>`
+  } else {
+    // 拱门：一道拱形加一个小圆点
+    const x = r(7, 84, 110)
+    art = `<path d="M${x} 300V${150}a${150 - x} ${150 - x} 0 0 1 ${2 * (150 - x)} 0V300z" fill="url(#m)"/><circle cx="${r(13, 52, 76)}" cy="${r(15, 54, 84)}" r="13" fill="${soft}"/>`
+  }
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300"><defs><linearGradient id="m" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${soft}"/><stop offset="1" stop-color="${main}"/></linearGradient><radialGradient id="v" cx="30%" cy="18%" r="95%"><stop offset="0" stop-color="${main}" stop-opacity=".34"/><stop offset="1" stop-color="${bg}" stop-opacity="0"/></radialGradient></defs><rect width="300" height="300" fill="${bg}"/><rect width="300" height="300" fill="url(#v)"/>${art}<text x="22" y="46" font-family="'Songti SC','Noto Serif SC',Georgia,serif" font-size="30" font-weight="700" fill="${light}" opacity=".92">${glyph}</text><rect x="22" y="58" width="22" height="2" fill="${light}" opacity=".7"/></svg>`
   return `data:image/svg+xml,${encodeURIComponent(svg)}`
 }
 

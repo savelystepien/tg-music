@@ -148,7 +148,15 @@ export function attachLens(target: HTMLElement, o: LensOptions): () => void {
 }
 
 /* ---------- 克隆模式（Safari / iPhone） ---------- */
-interface Mirror { target: HTMLElement; o: LensOptions; stage: HTMLElement; main: HTMLElement; scroll: HTMLElement; icons: HTMLElement | null; scrollers: HTMLElement[] }
+// iOS 的 Safari 对 SVG 滤镜里的 feImage（位移贴图）支持不可靠，用了等于没有。
+// 这里改用纯 CSS 的几何折射：把玻璃背后的页面和停靠栏图标克隆一份放大，只保留边缘一圈，
+// 边缘因此像透过凸透镜一样被推向外侧；再叠一层放大倍数不同的彩色克隆，边缘就分出色散。
+interface Mirror {
+  target: HTMLElement
+  o: LensOptions
+  layers: { stage: HTMLElement; main: HTMLElement; scroll: HTMLElement; icons: HTMLElement | null }[]
+  scrollers: HTMLElement[][]
+}
 const mirrors = new Set<Mirror>()
 const SCROLLERS = '.cards, .gtabs'
 let mainEl: HTMLElement | null = null
@@ -166,15 +174,25 @@ function place(m: Mirror) {
   const parent = m.target.offsetParent as HTMLElement | null
   if (!parent) return
   const pr = parent.getBoundingClientRect()
-  m.stage.style.setProperty('--bx', `${-(pr.left + parent.clientLeft)}px`)
-  m.stage.style.setProperty('--by', `${-(pr.top + parent.clientTop + m.target.offsetTop)}px`)
-  if (!m.o.tracksX) m.stage.style.setProperty('--px', `${m.target.offsetLeft}px`)
+  const r = m.target.getBoundingClientRect()
+  for (const l of m.layers) {
+    if (!m.o.tracksX) l.stage.style.setProperty('--px', `${m.target.offsetLeft}px`)
+    l.stage.style.setProperty('--ox', `${r.width / 2}px`)
+    l.stage.style.setProperty('--oy', `${r.height / 2}px`)
+    l.stage.style.setProperty('--bx', `${-(pr.left + parent.clientLeft)}px`)
+    l.stage.style.setProperty('--by', `${-(pr.top + parent.clientTop + m.target.offsetTop)}px`)
+    const inner = m.target.offsetParent as HTMLElement | null
+    if (l.icons && inner) {
+      const ir = inner.getBoundingClientRect()
+      Object.assign(l.icons.style, { left: `${ir.left + inner.clientLeft}px`, top: `${ir.top + inner.clientTop}px` })
+    }
+  }
 }
 
 function syncScroll() {
   if (!mainEl) return
   const y = mainEl.scrollTop
-  for (const m of mirrors) m.scroll.style.transform = `translate3d(0, ${-y}px, 0)`
+  for (const m of mirrors) for (const l of m.layers) l.scroll.style.transform = `translate3d(0, ${-y}px, 0)`
 }
 
 function rebuild() {
@@ -183,23 +201,25 @@ function rebuild() {
   realScrollers = page ? [...page.querySelectorAll<HTMLElement>(SCROLLERS)] : []
   const mr = mainEl.getBoundingClientRect()
   for (const m of mirrors) {
-    const copy = page?.cloneNode(true) as HTMLElement | undefined
-    if (copy) scrub(copy)
-    m.scroll.replaceChildren(...(copy ? [copy] : []))
-    Object.assign(m.main.style, { left: `${mr.left}px`, top: `${mr.top}px`, width: `${mainEl.clientWidth}px`, height: `${mr.height}px` })
-    m.scrollers = copy ? [...copy.querySelectorAll<HTMLElement>(SCROLLERS)] : []
-    m.scrollers.forEach((el, i) => { el.scrollLeft = realScrollers[i]?.scrollLeft ?? 0 })
-    const inner = m.target.offsetParent as HTMLElement | null
-    if (m.icons && inner) {
-      const ir = inner.getBoundingClientRect()
-      Object.assign(m.icons.style, { left: `${ir.left + inner.clientLeft}px`, top: `${ir.top + inner.clientTop}px` })
-      m.icons.replaceChildren(...[...inner.querySelectorAll<HTMLElement>(':scope > .dock-item')].map((it) => {
-        const c = it.cloneNode(true) as HTMLElement
-        scrub(c)
-        c.style.cssText = `position:absolute;left:${it.offsetLeft}px;top:${it.offsetTop}px;width:${it.offsetWidth}px;height:${it.offsetHeight}px;transform:none`
-        return c
-      }))
-    }
+    m.scrollers = m.layers.map((l) => {
+      const copy = page?.cloneNode(true) as HTMLElement | undefined
+      if (copy) scrub(copy)
+      l.scroll.replaceChildren(...(copy ? [copy] : []))
+      Object.assign(l.main.style, { left: `${mr.left}px`, top: `${mr.top}px`, width: `${mainEl!.clientWidth}px`, height: `${mr.height}px` })
+      if (l.icons) {
+        const inner = m.target.offsetParent as HTMLElement | null
+        if (inner) {
+          l.icons.replaceChildren(...[...inner.querySelectorAll<HTMLElement>(':scope > .dock-item')].map((it) => {
+            const c = it.cloneNode(true) as HTMLElement
+            scrub(c)
+            c.style.cssText = `position:absolute;left:${it.offsetLeft}px;top:${it.offsetTop}px;width:${it.offsetWidth}px;height:${it.offsetHeight}px;transform:none`
+            return c
+          }))
+        }
+      }
+      return copy ? [...copy.querySelectorAll<HTMLElement>(SCROLLERS)] : []
+    })
+    m.scrollers.forEach((list) => list.forEach((el, i) => { el.scrollLeft = realScrollers[i]?.scrollLeft ?? 0 }))
     place(m)
   }
   syncScroll()
@@ -209,7 +229,7 @@ const schedule = () => { clearTimeout(pending); pending = setTimeout(rebuild, 60
 /** 忽略克隆自己引起的变化，以及鼠标聚光反复开关的 spot-on */
 function relevant(m: MutationRecord) {
   const t = (m.target.nodeType === 1 ? m.target : m.target.parentElement) as Element | null
-  if (!t || t.closest('.lens-mirror')) return false
+  if (!t || t.closest('.lens-refract')) return false
   if (m.type === 'attributes' && m.attributeName === 'class') {
     const strip = (v: string | null) => (v || '').replace(/\bspot-on\b/, '').replace(/\s+/g, ' ').trim()
     return strip(m.oldValue) !== strip(t.getAttribute('class'))
@@ -225,7 +245,7 @@ function watch() {
   mainEl.addEventListener('scroll', (e) => {
     if (e.target === mainEl) return syncScroll()
     const i = realScrollers.indexOf(e.target as HTMLElement)
-    if (i >= 0) for (const m of mirrors) if (m.scrollers[i]) m.scrollers[i].scrollLeft = (e.target as HTMLElement).scrollLeft
+    if (i >= 0) for (const m of mirrors) m.scrollers.forEach((list) => { if (list[i]) list[i].scrollLeft = (e.target as HTMLElement).scrollLeft })
   }, { capture: true, passive: true })
   const onChange = (list: MutationRecord[]) => { if (list.some(relevant)) schedule() }
   new MutationObserver(onChange).observe(mainEl, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class', 'hidden', 'src'], attributeOldValue: true })
@@ -235,24 +255,27 @@ function watch() {
 }
 
 function attachMirror(target: HTMLElement, o: LensOptions): () => void {
-  const f = makeFilter(target, o, true)
-  const box = document.createElement('div')
-  box.className = 'lens-mirror'
-  box.setAttribute('aria-hidden', 'true')
-  box.inert = true
-  box.innerHTML = `<div class="lens-stage"><div class="lens-main"><div class="lens-scroll"></div></div>${o.scene === 'dock' ? '<div class="lens-icons"></div>' : ''}</div>`
-  const value = `url(#${f.id}) ${o.after ?? ''}`.trim()
-  box.style.setProperty('-webkit-filter', value)
-  box.style.setProperty('filter', value)
-  target.appendChild(box)
-  const m: Mirror = { target, o, stage: box.firstElementChild as HTMLElement, main: box.querySelector('.lens-main')!, scroll: box.querySelector('.lens-scroll')!, icons: box.querySelector('.lens-icons'), scrollers: [] }
+  const shell = document.createElement('div')
+  shell.className = 'lens-refract'
+  shell.setAttribute('aria-hidden', 'true')
+  shell.inert = true
+  const fringe = !target.classList.contains('mini') // 迷你播放条上有字，不加彩色边
+  const one = (cls: string, tint: string) => `<div class="lens-layer ${cls}"><div class="lens-stage"><div class="lens-main"><div class="lens-scroll"></div></div>${o.scene === 'dock' ? '<div class="lens-icons"></div>' : ''}</div>${tint}</div>`
+  shell.innerHTML = one('', '') + (fringe ? one('lens-fringe', '<i class="lens-tint"></i>') : '')
+  target.appendChild(shell)
+  const layers = [...shell.querySelectorAll<HTMLElement>('.lens-layer')].map((layer) => ({
+    stage: layer.querySelector<HTMLElement>('.lens-stage')!,
+    main: layer.querySelector<HTMLElement>('.lens-main')!,
+    scroll: layer.querySelector<HTMLElement>('.lens-scroll')!,
+    icons: layer.querySelector<HTMLElement>('.lens-icons'),
+  }))
+  const m: Mirror = { target, o, layers, scrollers: [] }
   mirrors.add(m)
   watch()
-  const ro = new ResizeObserver(() => { f.resize(); place(m) })
+  const ro = new ResizeObserver(() => place(m))
   ro.observe(target)
-  f.resize()
   schedule()
-  return () => { ro.disconnect(); mirrors.delete(m); box.remove(); f.remove() }
+  return () => { ro.disconnect(); mirrors.delete(m); shell.remove() }
 }
 
 export function useLens(ref: RefObject<HTMLElement | null>, o: LensOptions) {
