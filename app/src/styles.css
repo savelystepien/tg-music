@@ -204,7 +204,7 @@ main::-webkit-scrollbar { display: none; }
 .dock-inner.hovering .dock-bg { transition-duration: 0.08s; }
 /* 选中胶囊：静止时比停靠栏小一圈、嵌在里面；切换时微微鼓起，按住拖动时鼓成比栏还大的水滴 */
 .dock-pill { top: 6px; bottom: 6px; border-radius: 999px; transform-origin: 50% 100%; --L: calc(1 + (var(--lift, 1) - 1) * 1.9);
-  transform: translateX(var(--dx, 0px)) translateY(calc((var(--L) - 1) * 26px)) scale(calc(var(--s, 1) * var(--L)), calc(var(--s, 1) * var(--L) * var(--sy, 1))); }
+  transform: translateX(var(--dx, 0px)) translateY(calc((var(--L) - 1) * 26px)) scale(calc(var(--s, 1) * var(--L) * var(--stx, 1)), calc(var(--s, 1) * var(--L) * var(--sy, 1))); }
 .dock-inner { touch-action: none; user-select: none; -webkit-user-select: none; }
 .dock-item { position: relative; z-index: 1; width: 76px; height: 52px; border-radius: 999px; display: grid; place-items: center; color: var(--text-2); transform: translateX(var(--dx, 0px)) scale(var(--s, 1)); transform-origin: 50% 100%; transition: transform 0.28s var(--smooth), color 0.25s; }
 .dock-inner.hovering .dock-item { transition: transform 0.08s linear, color 0.25s; }
@@ -365,32 +365,12 @@ main::-webkit-scrollbar { display: none; }
 .lens .dock-pill::after { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; background: conic-gradient(from 210deg, rgba(255, 190, 210, 0.75), rgba(255, 255, 255, 0.9), rgba(170, 220, 255, 0.75), rgba(255, 245, 200, 0.6), rgba(200, 255, 230, 0.7), rgba(255, 190, 210, 0.75)); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); opacity: 0; transition: opacity 0.3s; }
 .lens .dragging .dock-pill::after { opacity: 0.85; }
 
-/* ---------- Safari / iPhone 的折射：放大克隆的边缘，做出凸透镜和色散（见 lens.ts） ---------- */
-/* 两层克隆叠在玻璃里：内层放大 5% 负责"边缘被推出去"，外层放大更多并染成彩虹，负责色散。
-   只在边缘一圈显示（中间透明），中间仍然是玻璃本身的磨砂。 */
-.lens-refract { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; z-index: 0; }
-.lens-layer { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; --k: 1.05;
-  -webkit-mask-image: radial-gradient(closest-side at 50% 50%, transparent 46%, rgba(0, 0, 0, 0.55) 74%, #000 100%);
-  mask-image: radial-gradient(closest-side at 50% 50%, transparent 46%, rgba(0, 0, 0, 0.55) 74%, #000 100%); }
-.lens-layer.lens-fringe { --k: 1.13; opacity: 0.5; mix-blend-mode: screen;
-  -webkit-mask-image: radial-gradient(closest-side at 50% 50%, transparent 70%, #000 100%); mask-image: radial-gradient(closest-side at 50% 50%, transparent 70%, #000 100%); }
-.lens-tint { position: absolute; inset: 0; pointer-events: none; opacity: 0.8; mix-blend-mode: color;
-  background: linear-gradient(100deg, #ff7a9a 0%, #ffd9a8 34%, #9fe6ff 68%, #b9a4ff 100%); }
-.lens-stage { position: absolute; left: 0; top: 0; width: 100vw; height: 100vh;
-  transform: translate3d(calc(var(--bx, 0px) - var(--px, 0px)), var(--by, 0px), 0) scale(var(--k, 1));
-  transform-origin: var(--ox, 50%) var(--oy, 50%); }
-.lens-main { position: absolute; overflow: hidden; }
-.lens-icons { position: absolute; }
-.lens-refract *, .lens-refract *::before, .lens-refract *::after { animation: none !important; transition: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
-/* 胶囊浮到图标上方当透镜；底色改由克隆层上面的那层薄色来给 */
+/* ---------- Safari / iPhone：胶囊里放一张照原位画的图标图，对它做折射；真实图标在胶囊底下挖洞（见 Dock.tsx） ---------- */
+/* .lens-in 必须和带 transform 的胶囊同大、原点重合，并且不能有子元素，否则 iOS 上滤镜不生效或错位 */
+.dock-items { display: flex; position: static; }
+.lens-in { position: absolute; inset: 0; border-radius: inherit; background-repeat: no-repeat; pointer-events: none;
+  -webkit-clip-path: inset(0 round 999px); clip-path: inset(0 round 999px); }
 .mirror .dock-pill { z-index: 2; }
-.mirror .dock-pill .lens-refract::after, .mirror .dock-bg .lens-refract::after, .mirror .mini .lens-refract::after {
-  content: ''; position: absolute; inset: 0; border-radius: inherit; background: var(--mirror-tint, transparent); }
-.mirror .dock-pill { --mirror-tint: linear-gradient(180deg, rgb(var(--tint-a) / 0.18), rgb(var(--tint-b) / 0.08) 55%, rgb(var(--tint-b) / 0.18)); }
-.mirror .dock-bg { --mirror-tint: linear-gradient(135deg, rgba(40, 40, 52, 0.3), rgba(12, 12, 18, 0.34)); }
-.mirror .mini { isolation: isolate; --mirror-tint: linear-gradient(135deg, rgba(40, 40, 52, 0.36), rgba(12, 12, 18, 0.42)); }
-.mirror .mini .lens-refract { z-index: -1; }
-.mirror .dock-item, .mirror .mini { text-shadow: 0 1px 6px rgba(0, 0, 0, 0.45); }
 
 /* ================= 统一的液态玻璃按钮 ================= */
 /* 无色玻璃：顶部一道弧形高光 + 上亮下暗的通透底 + 底部内侧一圈聚光；按下时像水滴一样被压扁再弹回 */
@@ -426,6 +406,3 @@ main::-webkit-scrollbar { display: none; }
 .empty.error, .form-error { color: #f3a9b6; }
 .row-heart.on { color: var(--accent); }
 .field:focus { box-shadow: inset 0 0 0 1.5px rgb(var(--tint-a) / 0.8); }
-/* 迷你播放条上有歌名，背后的克隆要模糊一些才看得清字 */
-.mirror .mini .lens-layer { -webkit-filter: blur(5px) saturate(1.5); filter: blur(5px) saturate(1.5); }
-.mirror .dock-bg .lens-layer:not(.lens-fringe) { -webkit-filter: blur(1px) saturate(1.5); filter: blur(1px) saturate(1.5); }

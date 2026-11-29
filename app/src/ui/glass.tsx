@@ -8,13 +8,23 @@ import { PILL_LENS, useLens } from './lens'
 // 移动和拖动时整体微微"浮起"放大。按住可以直接拖着胶囊走，松手吸附到最近的一项。
 const LEAD = { k: 460, c: 29 }, TRAIL = { k: 120, c: 13 }, DRAG = { k: 700, c: 40 }
 
-export function useLiquidPill(box: RefObject<HTMLElement | null>, pill: RefObject<HTMLElement | null>, active: string, onPick: (id: string) => void, inflate = 0) {
+export interface PillFrame { cx: number; w: number; left: number; lift: number; sy: number }
+export interface PillOptions {
+  /** 胶囊的盒子宽度保持不变，拉伸改用横向缩放（里面挂了滤镜的内容才不会错位） */
+  fixedWidth?: boolean
+  /** 每一帧的位置和形变 */
+  onFrame?: (f: PillFrame) => void
+}
+
+export function useLiquidPill(box: RefObject<HTMLElement | null>, pill: RefObject<HTMLElement | null>, active: string, onPick: (id: string) => void, inflate = 0, opts: PillOptions = {}) {
   const st = useRef({ x1: 0, x2: 0, v1: 0, v2: 0, t1: 0, t2: 0, lift: 1, lv: 0, raf: 0, last: 0, ready: false, drag: false })
   const ptr = useRef<{ id: number; x: number; on: boolean } | null>(null)
   const swallow = useRef(false)
   const dragging = useRef(false)
   const activeRef = useRef(active)
   activeRef.current = active
+  const optsRef = useRef(opts)
+  optsRef.current = opts
 
   const measure = (): [number, number] | null => {
     const btn = box.current?.querySelector<HTMLElement>(`[data-id="${CSS.escape(activeRef.current)}"]`)
@@ -24,11 +34,14 @@ export function useLiquidPill(box: RefObject<HTMLElement | null>, pill: RefObjec
     const p = pill.current, s = st.current
     if (!p) return
     const w = Math.max(10, s.x2 - s.x1), rest = Math.max(10, s.t2 - s.t1)
-    p.style.left = `${s.x1.toFixed(2)}px`
-    p.style.setProperty('--px', `${s.x1.toFixed(2)}px`) // 克隆模式的折射靠它对齐画面
-    p.style.width = `${w.toFixed(2)}px`
+    const o = optsRef.current, sy = Math.max(0.74, Math.min(1.14, 1 - ((w - rest) / rest) * 0.2))
+    const left = o.fixedWidth ? (s.x1 + s.x2) / 2 - rest / 2 : s.x1
+    p.style.left = `${left.toFixed(2)}px`
+    p.style.width = `${(o.fixedWidth ? rest : w).toFixed(2)}px`
+    if (o.fixedWidth) p.style.setProperty('--stx', (w / rest).toFixed(4))
     p.style.setProperty('--lift', s.lift.toFixed(4))
-    p.style.setProperty('--sy', Math.max(0.74, Math.min(1.14, 1 - ((w - rest) / rest) * 0.2)).toFixed(4))
+    p.style.setProperty('--sy', sy.toFixed(4))
+    o.onFrame?.({ cx: (s.x1 + s.x2) / 2, w, left, lift: s.lift, sy })
   }
   const tick = (now: number) => {
     const s = st.current
