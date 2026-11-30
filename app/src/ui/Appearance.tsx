@@ -14,9 +14,10 @@ export function Backdrop({ kind, children }: { kind: string; children?: React.Re
   )
 }
 
-export function AppearanceSheet({ onClose }: { onClose: () => void }) {
+export function AppearanceSheet({ onClose, from }: { onClose: () => void; from?: DOMRect | null }) {
   const { backdrop, palette, coverTint } = useLook()
-  const { modal, dim, close, handle } = useSheet('look-row', onClose)
+  // 从账号面板里那一行原位展开，也算是一层“二级页”；关掉时缩回同一处
+  const { modal, dim, close, handle } = useSheet('look-row', onClose, undefined, from)
   return (
     <div className="modal-back look-back" onClick={close}>
       <i className="dim" ref={dim} />

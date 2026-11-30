@@ -261,10 +261,13 @@ export function fly(el: HTMLElement, from: DOMRect | null, opening: boolean, shi
 }
 
 /** 弹出面板（账号、外观）共用的开合：从起点放大出来，背后的暗幕同步淡入淡出；手机上可以按住顶部往下拖着关掉 */
-export function useSheet(origin: string, onClose: () => void, beforeClose?: () => void) {
+export function useSheet(origin: string, onClose: () => void, beforeClose?: () => void, from?: DOMRect | null) {
   const modal = useRef<HTMLDivElement>(null)
   const dim = useRef<HTMLElement>(null)
   const closing = useRef(false)
+  // 起点在打开那一刻定下来：面板关掉时出发点的元素可能已经不在页面上了，也要能缩回原处
+  const start = useRef(from ?? originRect(origin))
+  const anchor = () => start.current ?? originRect(origin)
   const drag = useRef<{ y: number; t: number; dy: number; v: number } | null>(null)
 
   // 键盘弹出时：面板的高度和位置跟着“看得见的那块区域”走，输入框永远在键盘上方；
@@ -307,7 +310,7 @@ export function useSheet(origin: string, onClose: () => void, beforeClose?: () =
   useLayoutEffect(() => {
     const m = modal.current
     if (!m) return
-    const a = zoom(m, originRect(origin), true)
+    const a = zoom(m, anchor(), true)
     a?.finished.then(() => a.cancel()).catch(() => {})
     dim.current?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 340, easing: 'ease-out', fill: 'backwards' })
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -318,7 +321,7 @@ export function useSheet(origin: string, onClose: () => void, beforeClose?: () =
     beforeClose?.()
     const m = modal.current
     // 拖着关的顺势滑下去，点按钮关的缩回起点
-    const a = m && (flick ? slide(m, m.getBoundingClientRect().height + 40, false, pulled) : zoom(m, originRect(origin), false, pulled))
+    const a = m && (flick ? slide(m, m.getBoundingClientRect().height + 40, false, pulled) : zoom(m, anchor(), false, pulled))
     if (m) m.style.transform = ''
     dim.current?.animate([{ opacity: getComputedStyle(dim.current).opacity }, { opacity: 0 }], { duration: 300, easing: 'ease-in', fill: 'forwards' })
     if (a) a.finished.then(onClose).catch(onClose)

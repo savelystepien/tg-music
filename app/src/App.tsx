@@ -10,6 +10,7 @@ import { initStreaming } from './tg/stream'
 import { useLook } from './lib/theme'
 import { AccountSheet } from './ui/Account'
 import { AppearanceSheet, Backdrop } from './ui/Appearance'
+import { originRect } from './ui/glass'
 import { NewPlaylistSheet, PlaylistPicker } from './ui/Playlist'
 import { Dock } from './ui/Dock'
 import { Home, Library, Plus, Search } from './ui/icons'
@@ -33,6 +34,9 @@ export default function App() {
   const [query, setQuery] = useState('')
   const [sheet, setSheet] = useState(false)
   const [look, setLookOpen] = useState(false)
+  // 外观是从账号面板里点进来的：记下那一行的位置当展开起点，关掉后回到账号面板
+  const [lookFrom, setLookFrom] = useState<DOMRect | null>(null)
+  const [backToAccount, setBackToAccount] = useState(false)
   const [making, setMaking] = useState(false)
   const hasTrack = usePlayer((s) => s.index >= 0)
   const signedIn = useAuth((s) => s.step === 'in')
@@ -70,8 +74,17 @@ export default function App() {
       </div>
       <NowPlaying />
       <Toast />
-      {look && <AppearanceSheet onClose={() => setLookOpen(false)} />}
-      {sheet && <AccountSheet onClose={() => setSheet(false)} onAppearance={() => setLookOpen(true)} />}
+      {look && <AppearanceSheet from={lookFrom} onClose={() => {
+        setLookOpen(false); setLookFrom(null)
+        if (backToAccount) { setBackToAccount(false); setSheet(true) }
+      }} />}
+      {sheet && <AccountSheet onClose={() => { setSheet(false); setBackToAccount(false) }} onAppearance={() => {
+        // 账号面板先收起来，再让外观从那一行原位展开，两个面板不会同时挂在页面上
+        setLookFrom(originRect('look-row'))
+        setBackToAccount(true)
+        setSheet(false)
+        setLookOpen(true)
+      }} />}
       {making && <NewPlaylistSheet onClose={() => setMaking(false)} onCreate={() => setTab('library')} />}
       <PlaylistPicker />
     </div>
