@@ -3,7 +3,7 @@ import { loadLibrary } from './lib/library'
 import { Toast } from './ui/DownloadButton'
 import { usePlayer } from './lib/player'
 import { setSource } from './source'
-import { gradientCover, mockSource } from './source/mock'
+import { gradientCover, mockSource, promoMode } from './source/mock'
 import { restore, useAuth } from './tg/client'
 import { telegramSource, warmUp } from './tg/source'
 import { initStreaming } from './tg/stream'
@@ -39,10 +39,10 @@ export default function App() {
   const [making, setMaking] = useState(false)
   const hasTrack = usePlayer((s) => s.index >= 0)
   const signedIn = useAuth((s) => s.step === 'in')
-  useEffect(() => { void loadLibrary(); void restore() }, [])
+  useEffect(() => { void loadLibrary(); if (!promoMode) void restore() }, [])
   // 渲染时就切好音源，子页面拿到的一定是当前的
-  setSource(signedIn ? telegramSource : mockSource)
-  useEffect(() => { if (signedIn) { void initStreaming(); warmUp() } }, [signedIn])
+  setSource(signedIn && !promoMode ? telegramSource : mockSource)
+  useEffect(() => { if (signedIn && !promoMode) { void initStreaming(); warmUp() } }, [signedIn])
 
   const goSearch = (q?: string) => { setQuery(q ?? ''); setTab('search') }
   const pick = (id: string) => {

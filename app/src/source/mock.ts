@@ -1,5 +1,5 @@
 // 演示音源：不联网、不含任何真实歌曲。封面和音频都在浏览器里现场合成。
-import type { Loaded, LyricLine, MusicSource, SearchPage, Track } from '../lib/types'
+import type { Loaded, LyricLine, MusicSource, Platform, SearchPage, Track } from '../lib/types'
 
 const NAMES: [string, string, string][] = [
   ['晨雾电台', '纸船乐队', '城市边缘'],
@@ -79,10 +79,19 @@ const TRACKS: Track[] = NAMES.map(([title, artist, album], i) => ({
   platform: '演示',
 }))
 
-/** 合成一段 36 秒的小旋律，返回 WAV */
-function synth(seed: number): Blob {
+// 开发时拍宣传片用：把真实的歌曲信息从外面注入进来（`window.__promo`）。
+// 生产构建里 import.meta.env.DEV 是常量 false，这段会被整个去掉。
+type Promo = { tracks?: Track[]; platforms?: Platform[] }
+const promo: Promo | undefined = import.meta.env.DEV
+  ? (globalThis as unknown as { __promo?: Promo }).__promo
+  : undefined
+const CATALOG: Track[] = promo?.tracks?.length ? promo.tracks : TRACKS
+/** 正在拍宣传片：界面按已登录的样子显示，但音源仍是本地的 */
+export const promoMode = !!promo
+
+/** 合成一段小旋律，返回 WAV */
+function synth(seed: number, seconds = 36): Blob {
   const rate = 22050
-  const seconds = 36
   const n = rate * seconds
   const pcm = new Int16Array(n)
   const scale = [0, 2, 4, 7, 9, 12, 14, 16]
@@ -120,12 +129,13 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 export const mockSource: MusicSource = {
   name: '演示',
-  platforms: [{ id: 'demo', name: '演示曲库' }],
+  platforms: promo?.platforms ?? [{ id: 'demo', name: '演示曲库' }],
   async search(query, page = 1): Promise<SearchPage> {
     await wait(220)
+    if (promo) return { tracks: CATALOG.slice(0, 8), page, pages: 1 }
     const q = query.trim().toLowerCase()
-    const hit = TRACKS.filter((t) => !q || `${t.title} ${t.artists.join(' ')} ${t.album}`.toLowerCase().includes(q))
-    const list = hit.length ? hit : TRACKS
+    const hit = CATALOG.filter((t) => !q || `${t.title} ${t.artists.join(' ')} ${t.album}`.toLowerCase().includes(q))
+    const list = hit.length ? hit : CATALOG
     const size = 8
     return { tracks: list.slice((page - 1) * size, page * size), page, pages: Math.max(1, Math.ceil(list.length / size)) }
   },
@@ -133,13 +143,15 @@ export const mockSource: MusicSource = {
     let url = urls.get(track.id)
     if (!url) {
       for (const p of [0.3, 0.7]) { onProgress?.(p); await wait(120) }
-      url = URL.createObjectURL(synth(hash(track.id)))
+      url = URL.createObjectURL(synth(hash(track.id), promo ? Math.max(20, track.duration ?? 36) : 36))
       urls.set(track.id, url)
     }
     onProgress?.(1)
     return { url }
   },
   async download(track, onProgress) {
+    // 拍片时让进度环走完一圈，看得清
+    if (promo) for (let i = 1; i <= 12; i++) { onProgress?.(i / 13); await wait(70) }
     const { url } = await this.load(track, onProgress)
     return (await fetch(url)).blob()
   },
