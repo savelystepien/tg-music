@@ -196,11 +196,13 @@ export function LibraryPage({ onAccount }: { onAccount: () => void }) {
       {tab === 'list' ? (
         <>
           <div className="mixes">
-            <button className="mix new glass spot" onClick={() => setMaking(true)}><span className="mix-art"><Plus size={26} /></span><b>新建歌单</b><small>挑喜欢的歌放进来</small></button>
+            <button className="mix new glass spot" onClick={() => setMaking(true)}><span className="mix-in"><span className="mix-art"><Plus size={26} /></span><b>新建歌单</b><small>挑喜欢的歌放进来</small></span></button>
             {playlists.map((p) => (
               <button key={p.id} className="mix glass spot tilt" onClick={() => setOpen(p.id)}>
-                <span className="mix-art" style={{ backgroundImage: `url("${gradientCover(p.name)}")` }} />
-                <b>{p.name}</b><small>{p.tracks.length} 首</small>
+                <span className="mix-in">
+                  <span className="mix-art" style={{ backgroundImage: `url("${gradientCover(p.name)}")` }} />
+                  <b>{p.name}</b><small>{p.tracks.length} 首</small>
+                </span>
               </button>
             ))}
           </div>
