@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { cancelLogin, configured, loginWithPhone, loginWithQr, logout, resendCode, submit, useAuth } from '../tg/client'
 import { getQuality, QUALITIES, setQuality, type Quality } from '../tg/source'
 import { GlassTabs, useSheet } from './glass'
-import { Bubble, Close, Lock, Phone, QrIcon } from './icons'
+import { Bubble, Chevron, Close, Lock, Phone, QrIcon } from './icons'
 
 function Qr({ value }: { value: string }) {
   const svg = useMemo(() => {
@@ -120,7 +120,7 @@ const Head = ({ icon, title, children }: { icon: React.ReactNode; title: string;
   </header>
 )
 
-export function AccountSheet({ onClose }: { onClose: () => void }) {
+export function AccountSheet({ onClose, onAppearance }: { onClose: () => void; onAppearance: () => void }) {
   const { step, qr, hint, error, busy, me, via, codeLen, sentTo, retryAt, canResend } = useAuth()
   const [mode, setMode] = useState<'qr' | 'phone'>(isPhone() ? 'phone' : 'qr')
   const [region, setRegion] = useState('86')
@@ -240,8 +240,15 @@ export function AccountSheet({ onClose }: { onClose: () => void }) {
         <div className="modal-grab" {...handle}><i /></div>
         <div className="modal-top"><button className="round-close icon-btn" aria-label="关闭" onClick={close}><Close size={18} /></button></div>
         <div className="auth-step" key={step === 'in' ? 'in' : step === 'code' || step === 'password' ? step : mode}>{body}</div>
+        <button className="appearance-row" data-origin="look-row" onClick={onAppearance}>
+          <span className="appearance-icon"><PaletteIcon /></span>
+          <span className="appearance-text"><b>外观</b><small>背景样式与配色</small></span>
+          <Chevron size={16} />
+        </button>
         {configured && step !== 'in' && <p className="privacy"><Lock size={13} />登录凭证只存在这台设备上，不经过任何第三方服务器。<br />本应用开源，只和音乐 Bot 对话，不读取你的其他聊天。</p>}
       </div>
     </div>
   )
 }
+
+const PaletteIcon = () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.3 0 2-.9 2-1.9 0-.5-.2-.9-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h1.8a3.7 3.7 0 0 0 3.7-3.7C20.5 6.5 16.7 3.5 12 3.5z" /><path d="M7.8 12.3h.01M9.3 8.3h.01M13.3 7.3h.01M16.6 9.8h.01" strokeWidth="2.6" /></svg>

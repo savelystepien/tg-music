@@ -29,3 +29,4 @@ export const Download = ({ size, ...p }: P) => <svg {...line(size, p)}><path d="
 export const Share = ({ size, ...p }: P) => <svg {...line(size, p)}><path d="M12 14.500V3.500M8 7l4-3.500L16 7M6.500 11H6a2 2 0 0 0-2 2v5.500a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V13a2 2 0 0 0-2-2h-.5" /></svg>
 export const Check = ({ size, ...p }: P) => <svg {...line(size, p)} strokeWidth={2.400}><path d="m5 12.500 4.500 4.500L19 7.500" /></svg>
 export const Palette = ({ size, ...p }: P) => <svg {...line(size, p)} strokeWidth={1.9}><path d="M12 3.500a8.500 8.500 0 1 0 0 17c1.300 0 2-.9 2-1.900 0-.5-.2-.9-.5-1.300-.3-.4-.5-.8-.5-1.300 0-1.100.9-2 2-2h1.800a3.700 3.700 0 0 0 3.700-3.700C20.500 6.500 16.700 3.500 12 3.500z" /><path d="M7.800 12.300h.01M9.300 8.300h.01M13.300 7.300h.01M16.600 9.800h.01" strokeWidth={2.600} /></svg>
+export const Plus = ({ size, ...p }: P) => <svg {...line(size, p)} strokeWidth={2.2}><path d="M12 5v14M5 12h14" /></svg>

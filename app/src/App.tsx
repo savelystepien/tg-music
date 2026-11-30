@@ -10,8 +10,9 @@ import { initStreaming } from './tg/stream'
 import { useLook } from './lib/theme'
 import { AccountSheet } from './ui/Account'
 import { AppearanceSheet, Backdrop } from './ui/Appearance'
+import { NewPlaylistSheet, PlaylistPicker } from './ui/Playlist'
 import { Dock } from './ui/Dock'
-import { Home, Library, Palette, Search } from './ui/icons'
+import { Home, Library, Plus, Search } from './ui/icons'
 import { MiniPlayer } from './ui/MiniPlayer'
 import { NowPlaying, SidePanel } from './ui/NowPlaying'
 import { HomePage, LibraryPage, SearchPage } from './ui/pages'
@@ -32,6 +33,7 @@ export default function App() {
   const [query, setQuery] = useState('')
   const [sheet, setSheet] = useState(false)
   const [look, setLookOpen] = useState(false)
+  const [making, setMaking] = useState(false)
   const hasTrack = usePlayer((s) => s.index >= 0)
   const signedIn = useAuth((s) => s.step === 'in')
   useEffect(() => { void loadLibrary(); void restore() }, [])
@@ -40,7 +42,11 @@ export default function App() {
   useEffect(() => { if (signedIn) { void initStreaming(); warmUp() } }, [signedIn])
 
   const goSearch = (q?: string) => { setQuery(q ?? ''); setTab('search') }
-  const pick = (id: string) => (id === 'look' ? setLookOpen(true) : setTab(id as Tab))
+  const pick = (id: string) => {
+    if (id === 'new') return setMaking(true)
+    if (id === 'look') return setLookOpen(true)
+    setTab(id as Tab)
+  }
 
   return (
     <div className={`app ${hasTrack ? 'has-mini' : ''}`}>
@@ -57,7 +63,7 @@ export default function App() {
         <MiniPlayer />
         <Dock active={tab} onPick={pick} items={[
           { id: 'home', label: '现在就听', icon: <Home size={24} /> },
-          { id: 'look', label: '外观', icon: <Palette size={24} /> },
+          { id: 'new', label: '新建歌单', icon: <Plus size={24} /> },
           { id: 'library', label: '资料库', icon: <Library size={24} /> },
           { id: 'search', label: '搜索', icon: <Search size={24} /> },
         ]} />
@@ -65,7 +71,9 @@ export default function App() {
       <NowPlaying />
       <Toast />
       {look && <AppearanceSheet onClose={() => setLookOpen(false)} />}
-      {sheet && <AccountSheet onClose={() => setSheet(false)} />}
+      {sheet && <AccountSheet onClose={() => setSheet(false)} onAppearance={() => setLookOpen(true)} />}
+      {making && <NewPlaylistSheet onClose={() => setMaking(false)} onCreate={() => setTab('library')} />}
+      <PlaylistPicker />
     </div>
   )
 }

@@ -687,3 +687,45 @@ html.tall .app { position: absolute; top: 0; left: 0; right: 0; bottom: auto; he
 .set-label.sub { margin-top: -6px; opacity: 0.8; font-weight: 600; }
 .swatch .look-name { color: var(--text-2); }
 .swatch.on .look-name { color: var(--text); }
+
+/* ================= 歌单 ================= */
+/* 资料库里的歌单卡片：方形封面用歌单名生成的渐变，和歌曲封面同一套配方 */
+.mixes { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
+.mix { display: grid; text-align: left; padding: 10px 10px 13px; border-radius: 22px; gap: 2px; }
+.mix-art { aspect-ratio: 1; border-radius: 14px; background-size: cover; background-position: center; display: grid; place-items: center; color: var(--text-2); margin-bottom: 8px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28), inset 0 0 0 0.5px rgb(var(--ink) / 0.16); }
+.mix.new .mix-art { background: radial-gradient(120% 90% at 50% 0%, rgb(var(--tint-a) / 0.3), transparent 70%), rgb(var(--ink) / 0.06); border: 1.5px dashed rgb(var(--ink) / 0.22); box-shadow: none; }
+.mix b { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mix small { font-size: 12.5px; color: var(--text-2); }
+.pl-title { font-size: 28px; font-weight: 800; letter-spacing: -0.02em; cursor: text; }
+.rename { flex: 1; }
+.rename input { width: 100%; font-size: 26px; font-weight: 800; background: rgb(var(--ink) / 0.08); border: 0; outline: 0; border-radius: 14px; padding: 4px 12px; }
+.playlist-page .page-head { gap: 12px; justify-content: flex-start; }
+.playlist-page .page-head .pl-title { flex: 1; }
+
+/* 账号面板里的“外观”一行 */
+.appearance-row { width: 100%; display: flex; align-items: center; gap: 12px; text-align: left; margin-top: 14px; padding: 10px 12px 10px 10px; border-radius: 20px;
+  background: rgb(var(--ink) / 0.06); box-shadow: inset 0 0 0 0.5px rgb(var(--ink) / 0.12); transition: scale 0.34s var(--spring), background 0.2s; }
+.appearance-row:active { scale: 0.97; background: rgb(var(--ink) / 0.1); transition-duration: 0.09s; }
+.appearance-icon { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; flex: none; color: #fff;
+  background: radial-gradient(120% 78% at 50% -6%, rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0) 62%), linear-gradient(180deg, rgb(var(--tint-a) / 0.85), rgb(var(--tint-b) / 0.9));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 6px 14px rgb(var(--tint-b) / 0.28); }
+.appearance-text { flex: 1; min-width: 0; }
+.appearance-text b { display: block; font-size: 15.5px; font-weight: 600; }
+.appearance-text small { display: block; font-size: 12.5px; color: var(--text-2); margin-top: 2px; }
+.appearance-row > svg { color: var(--text-3); flex: none; }
+
+/* 加入歌单 */
+.pick-title { font-size: 22px; }
+.pick-sub { margin: 4px 0 14px !important; font-size: 14px !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pick-list { max-height: 46vh; overflow-y: auto; margin: 0 -6px; padding: 0 6px 4px; display: grid; gap: 2px; scrollbar-width: none; }
+.pick-list::-webkit-scrollbar { display: none; }
+.pick-row { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 9px 10px; border-radius: 16px; font-size: 15.5px; }
+.pick-row:active { background: rgb(var(--ink) / 0.08); }
+.pick-row span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pick-row small { color: var(--text-3); font-size: 13px; font-variant-numeric: tabular-nums; }
+.pick-icon { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; flex: none; color: var(--text-2); background: rgb(var(--ink) / 0.07); }
+.pick-row.new { color: var(--champagne); font-weight: 600; }
+.pick-row.new .pick-icon { color: #fff; background: linear-gradient(180deg, rgb(var(--tint-a) / 0.85), rgb(var(--tint-b) / 0.9)); box-shadow: 0 4px 12px rgb(var(--tint-b) / 0.3); }
+.pick-empty { margin-top: 10px; }
+.new-name { margin-top: 4px; }

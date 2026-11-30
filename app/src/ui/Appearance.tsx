@@ -16,7 +16,7 @@ export function Backdrop({ kind, children }: { kind: string; children?: React.Re
 
 export function AppearanceSheet({ onClose }: { onClose: () => void }) {
   const { backdrop, palette, coverTint } = useLook()
-  const { modal, dim, close, handle } = useSheet('dock-look', onClose)
+  const { modal, dim, close, handle } = useSheet('look-row', onClose)
   return (
     <div className="modal-back look-back" onClick={close}>
       <i className="dim" ref={dim} />

@@ -4,12 +4,14 @@ import { usePlayer } from '../lib/player'
 import type { Track } from '../lib/types'
 import { artistText } from '../lib/types'
 import { getSource } from '../source'
+import { gradientCover } from '../source/mock'
 import { dropCached } from '../tg/stream'
 import { demoTracks } from '../source/mock'
 import { Cover } from './Cover'
 import { GlassTabs } from './glass'
-import { Close, Play, Search as SearchIcon, Shuffle, User } from './icons'
+import { Chevron, Close, Play, Plus, Search as SearchIcon, Shuffle, User } from './icons'
 import { useAuth } from '../tg/client'
+import type { Playlist } from '../lib/library'
 
 /** 右上角的账号头像：登录后是名字的第一个字，没登录是人像加一个小红点 */
 function AccountButton({ onClick }: { onClick: () => void }) {
@@ -30,6 +32,7 @@ function ConfirmLink({ label, onConfirm }: { label: string; onConfirm: () => voi
   return <button className={`link${armed ? ' armed' : ''}`} onClick={() => { if (armed) { setArmed(false); onConfirm() } else setArmed(true) }}>{armed ? '确认清空？' : label}</button>
 }
 import { TrackRow } from './TrackRow'
+import { NewPlaylistSheet } from './Playlist'
 
 function Shelf({ title, tracks, onRemove, onClear }: { title: string; tracks: Track[]; onRemove?: (t: Track) => void; onClear?: () => void }) {
   const play = usePlayer((s) => s.play)
@@ -163,7 +166,10 @@ export function LibraryPage({ onAccount }: { onAccount: () => void }) {
   const favorites = useLibrary((s) => s.favorites)
   const recents = useLibrary((s) => s.recents)
   const downloads = useLibrary((s) => s.downloads)
-  const [tab, setTab] = useState<'fav' | 'dl' | 'recent'>('fav')
+  const playlists = useLibrary((s) => s.playlists)
+  const [tab, setTab] = useState<'fav' | 'dl' | 'list' | 'recent'>('fav')
+  const [open, setOpen] = useState<string | null>(null)
+  const [making, setMaking] = useState(false)
   const play = usePlayer((s) => s.play)
   const setShuffle = usePlayer((s) => s.setShuffle)
   const list = tab === 'fav' ? favorites : tab === 'dl' ? downloads : recents
@@ -172,12 +178,14 @@ export function LibraryPage({ onAccount }: { onAccount: () => void }) {
     useLibrary.getState().removeDownload(t.id)
     void dropCached(t.id)
   }
+  const current = playlists.find((p) => p.id === open)
+  if (current) return <PlaylistView key={current.id} list={current} onBack={() => setOpen(null)} />
   return (
     <div className="page">
       <header className="page-head"><h1>资料库</h1><AccountButton onClick={onAccount} /></header>
       <div className="lib-bar">
-        <GlassTabs className="glass" label="资料库分类" items={[{ id: 'fav', label: `收藏${favorites.length ? ` ${favorites.length}` : ''}` }, { id: 'dl', label: `已下载${downloads.length ? ` ${downloads.length}` : ''}` }, { id: 'recent', label: '最近播放' }]} value={tab} onChange={setTab} />
-        {!!list.length && (
+        <GlassTabs className="glass" label="资料库分类" items={[{ id: 'fav', label: `收藏${favorites.length ? ` ${favorites.length}` : ''}` }, { id: 'dl', label: `已下载${downloads.length ? ` ${downloads.length}` : ''}` }, { id: 'list', label: `歌单${playlists.length ? ` ${playlists.length}` : ''}` }, { id: 'recent', label: '最近播放' }]} value={tab} onChange={setTab} />
+        {!!list.length && tab !== 'list' && (
           <div className="actions">
             <button className="pill glass spot" onClick={() => { setShuffle(false); play(list, 0) }}><Play size={16} />播放</button>
             <button className="pill glass spot" onClick={() => { setShuffle(true); play(list, Math.floor(Math.random() * list.length)) }}><Shuffle size={16} />随机</button>
@@ -185,9 +193,65 @@ export function LibraryPage({ onAccount }: { onAccount: () => void }) {
           </div>
         )}
       </div>
-      <div className="list" key={tab}>{list.map((t, i) => <TrackRow key={t.id} track={t} list={list} index={i} showHeart={tab === 'fav'} onRemove={tab === 'fav' ? undefined : () => remove(t)} />)}</div>
-      {!list.length && <div className="empty">{tab === 'fav' ? '点歌曲右侧的心形，把喜欢的歌收进这里' : tab === 'dl' ? '点歌曲右侧的下载按钮，下好的歌会出现在这里' : '还没有播放记录'}</div>}
+      {tab === 'list' ? (
+        <>
+          <div className="mixes">
+            <button className="mix new glass spot" onClick={() => setMaking(true)}><span className="mix-art"><Plus size={26} /></span><b>新建歌单</b><small>挑喜欢的歌放进来</small></button>
+            {playlists.map((p) => (
+              <button key={p.id} className="mix glass spot tilt" onClick={() => setOpen(p.id)}>
+                <span className="mix-art" style={{ backgroundImage: `url("${gradientCover(p.name)}")` }} />
+                <b>{p.name}</b><small>{p.tracks.length} 首</small>
+              </button>
+            ))}
+          </div>
+          {!playlists.length && <div className="empty">还没有歌单。点上面的“新建歌单”，或者用底栏的加号。</div>}
+        </>
+      ) : (
+        <>
+          <div className="list" key={tab}>{list.map((t, i) => <TrackRow key={t.id} track={t} list={list} index={i} showHeart={tab === 'fav'} onRemove={tab === 'fav' ? undefined : () => remove(t)} />)}</div>
+          {!list.length && <div className="empty">{tab === 'fav' ? '点歌曲右侧的心形，把喜欢的歌收进这里' : tab === 'dl' ? '点歌曲右侧的下载按钮，下好的歌会出现在这里' : '还没有播放记录'}</div>}
+        </>
+      )}
       <p className="hint foot">{tab === 'dl' && list.length ? '这些歌已存在本机，再听不用重新下载。导出的文件在你保存时选的位置：iPhone 在“文件”App，电脑和安卓在“下载”文件夹。点下载按钮可以再导出一次。' : '资料库只保存在这台设备上。'}</p>
+      {making && <NewPlaylistSheet onClose={() => setMaking(false)} onCreate={(id) => setOpen(id)} />}
+    </div>
+  )
+}
+
+/** 一个歌单的详情：播放、随机、改名、删歌单，每首歌可以移除 */
+function PlaylistView({ list, onBack }: { list: Playlist; onBack: () => void }) {
+  const play = usePlayer((s) => s.play)
+  const setShuffle = usePlayer((s) => s.setShuffle)
+  const [renaming, setRenaming] = useState(false)
+  const [name, setName] = useState(list.name)
+  const [confirm, setConfirm] = useState(false)
+  const tracks = list.tracks
+  const save = () => { useLibrary.getState().renamePlaylist(list.id, name); setRenaming(false) }
+  return (
+    <div className="page playlist-page">
+      <header className="page-head">
+        <button className="round" aria-label="返回" onClick={onBack}><Chevron size={18} style={{ transform: 'rotate(180deg)' }} /></button>
+        {renaming ? (
+          <form className="rename" onSubmit={(e) => { e.preventDefault(); save() }}>
+            <input autoFocus value={name} maxLength={40} onChange={(e) => setName(e.target.value)} onBlur={save} aria-label="歌单名称" />
+          </form>
+        ) : (
+          <h1 className="pl-title" onClick={() => { setName(list.name); setRenaming(true) }}>{list.name}</h1>
+        )}
+      </header>
+      <div className="lib-bar">
+        <span className="hint">{tracks.length} 首</span>
+        <div className="actions">
+          {!!tracks.length && <>
+            <button className="pill glass spot" onClick={() => { setShuffle(false); play(tracks, 0) }}><Play size={16} />播放</button>
+            <button className="pill glass spot" onClick={() => { setShuffle(true); play(tracks, Math.floor(Math.random() * tracks.length)) }}><Shuffle size={16} />随机</button>
+          </>}
+          <button className={`link${confirm ? ' armed' : ''}`} onClick={() => { if (confirm) { useLibrary.getState().deletePlaylist(list.id); onBack() } else { setConfirm(true); setTimeout(() => setConfirm(false), 3000) } }}>{confirm ? '确认删除？' : '删除'}</button>
+        </div>
+      </div>
+      <div className="list">{tracks.map((t, i) => <TrackRow key={t.id} track={t} list={tracks} index={i} onRemove={() => useLibrary.getState().removeFromPlaylist(list.id, t.id)} />)}</div>
+      {!tracks.length && <div className="empty">歌单是空的。在搜索或资料库里，点歌曲右侧的“…”就能把它加进来。</div>}
+      <p className="hint foot">点标题可以改名字。</p>
     </div>
   )
 }
