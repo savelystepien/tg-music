@@ -283,6 +283,8 @@ export function useSheet(origin: string, onClose: () => void, beforeClose?: () =
       back.style.top = `${top}px`
       back.style.height = `${h}px`
       back.style.bottom = 'auto'
+      // 面板没贴到屏幕底（键盘在的时候）就四个角都是圆的，否则贴着底的样子
+      back.classList.toggle('lifted', h < box.height - 2)
     }
     const home = () => { if (window.scrollY) window.scrollTo(0, 0) }
     const onFocus = (e: FocusEvent) => {

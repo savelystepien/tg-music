@@ -232,7 +232,7 @@ main::-webkit-scrollbar { display: none; }
 .actions .pill { height: 44px; padding: 0 18px; font-size: 14.5px; }
 
 /* ================= 底部：迷你播放条 + 玻璃停靠栏 ================= */
-.float { position: absolute; left: 0; right: 0; bottom: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 0 12px calc(var(--safe-b) + 12px); pointer-events: none; }
+.float { position: absolute; left: 0; right: 0; bottom: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 0 12px calc(var(--safe-b) + 6px); pointer-events: none; transition: opacity 0.25s; }
 .float > * { pointer-events: auto; }
 .mini { width: min(100%, 460px); height: var(--mini-h); border-radius: 22px; display: flex; align-items: center; gap: 10px; padding: 0 6px 0 9px; position: relative; overflow: hidden; cursor: pointer; animation: mini-in 0.45s var(--spring) both; background: linear-gradient(135deg, rgba(60, 60, 72, 0.5), rgba(30, 30, 38, 0.42)); }
 @keyframes mini-in { from { translate: 0 24px; opacity: 0; } }
@@ -731,3 +731,9 @@ html.tall .app { position: absolute; top: 0; left: 0; right: 0; bottom: auto; he
 
 /* 有面板打开时页面本身不许滚，免得键盘把整页推上去、底栏跑到屏幕中间 */
 html.modal-open, html.modal-open body { overflow: hidden; }
+
+/* 面板离开屏幕底部时（键盘弹起），下面两个角也圆起来，并留一条缝 */
+.modal-back.lifted { align-items: flex-end; padding-bottom: 10px; }
+.modal-back.lifted .modal { border-radius: 34px; max-height: 100%; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 0 0 0.5px rgba(255, 255, 255, 0.16); }
+/* 有面板打开时，底下的迷你播放条和停靠栏淡出：它们在暗幕下面，露出来反而显得位置不对 */
+html.modal-open .float { opacity: 0; visibility: hidden; transition: opacity 0.2s, visibility 0s 0.2s; }
