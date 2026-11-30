@@ -34,15 +34,19 @@ export function AppearanceSheet({ onClose }: { onClose: () => void }) {
           ))}
         </div>
 
-        <div className="set-label">配色</div>
-        <div className="look-row swatches" role="radiogroup" aria-label="配色">
-          {PALETTES.map((p) => (
-            <button key={p.id} role="radio" aria-checked={palette === p.id} className={`swatch${palette === p.id ? ' on' : ''}`} style={paletteVars(p) as CSSProperties} onClick={() => setLook({ palette: p.id })}>
-              <span className="swatch-dot">{palette === p.id && <Check size={18} />}</span>
-              <span className="look-name">{p.name}</span>
-            </button>
-          ))}
-        </div>
+        {([['深色', false], ['浅色', true]] as const).map(([title, light]) => (
+          <div key={title}>
+            <div className="set-label">配色 · {title}</div>
+            <div className="look-row swatches" role="radiogroup" aria-label={`${title}配色`}>
+              {PALETTES.filter((p) => !!p.light === light).map((p) => (
+                <button key={p.id} role="radio" aria-checked={palette === p.id} className={`swatch${palette === p.id ? ' on' : ''}`} style={paletteVars(p) as CSSProperties} onClick={() => setLook({ palette: p.id })}>
+                  <span className="swatch-dot">{palette === p.id && <Check size={18} />}</span>
+                  <span className="look-name">{p.name}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
 
         <button className="switch-row" role="switch" aria-checked={coverTint} onClick={() => setLook({ coverTint: !coverTint })}>
           <span><b>随封面变色</b><small>播放时，背景会染上当前封面的颜色</small></span>

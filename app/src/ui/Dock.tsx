@@ -1,5 +1,6 @@
 // 底部居中的玻璃停靠栏：只放图标；鼠标悬停时光标下的图标放大，两侧图标跟着让位。
 // 选中胶囊是一块会折射的透镜，可以按住拖到别的图标上。
+import { useLook } from '../lib/theme'
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { useLiquidPill, type PillFrame } from './glass'
 import { DOCK_PILL_LENS, ICON_LENS, makeFilter, MIRROR, PANEL_LENS, useLens } from './lens'
@@ -27,7 +28,7 @@ function iconSheet(root: HTMLElement): string {
     if (svg) {
       const r = rel(svg.getBoundingClientRect()), c = svg.cloneNode(true) as SVGSVGElement
       for (const [a, v] of [['x', r.x], ['y', r.y], ['width', r.w], ['height', r.h]] as const) c.setAttribute(a, v.toFixed(2))
-      c.removeAttribute('class'); c.setAttribute('style', 'color:#fff')
+      c.removeAttribute('class'); c.setAttribute('style', `color:rgb(${getComputedStyle(root).getPropertyValue('--ink').trim().replace(/ /g, ',') || '255,255,255'})`)
       body += new XMLSerializer().serializeToString(c)
     }
     const me = item.querySelector<HTMLElement>('.dock-me')
@@ -62,7 +63,8 @@ export function Dock({ items, active, onPick }: { items: DockItem[]; active: str
   useLens(bg, PANEL_LENS)
 
   const filter = useRef<ReturnType<typeof makeFilter> | null>(null)
-  const signature = items.map((i) => `${i.id}${i.badge ? '!' : ''}${i.label}`).join('|')
+  const palette = useLook((l) => l.palette)
+  const signature = items.map((i) => `${i.id}${i.badge ? '!' : ''}${i.label}`).join('|') + palette
   useLayoutEffect(() => {
     if (!MIRROR || !root.current || !lensIn.current || !pill.current) return
     const draw = () => {
