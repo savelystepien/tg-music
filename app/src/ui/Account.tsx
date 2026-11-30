@@ -130,7 +130,7 @@ export function AccountSheet({ onClose, onAppearance }: { onClose: () => void; o
   const [show, setShow] = useState(false)
   const [resending, setResending] = useState(false)
   const wait = useCountdown(retryAt)
-  const back = useRef<HTMLDivElement>(null)
+ 
   const [quality, setQ] = useState<Quality>(getQuality())
   // 从右上角的头像原位展开；关掉时如果登录走到一半就取消
   const { modal, dim, close, handle } = useSheet('account', onClose, () => { if (step !== 'in' && step !== 'unknown') cancelLogin('out') })
@@ -146,19 +146,6 @@ export function AccountSheet({ onClose, onAppearance }: { onClose: () => void; o
   useEffect(() => { setValue(''); setShow(false) }, [step])
   // 验证码不对：清空重填，格子抖一下
   useEffect(() => { if (error && step === 'code') { setValue(''); setBad((n) => n + 1) } }, [error, step])
-  // 键盘弹出时把面板顶到键盘上方；收起后把被系统推走的页面拉回原位
-  useEffect(() => {
-    const vv = window.visualViewport
-    if (!vv) return
-    const fit = () => back.current?.style.setProperty('--kb', `${Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop))}px`)
-    const home = () => setTimeout(() => { if (!(document.activeElement instanceof HTMLInputElement)) scrollTo(0, 0) }, 60)
-    fit()
-    vv.addEventListener('resize', fit)
-    vv.addEventListener('scroll', fit)
-    addEventListener('focusout', home)
-    return () => { vv.removeEventListener('resize', fit); vv.removeEventListener('scroll', fit); removeEventListener('focusout', home) }
-  }, [])
-
   const pick = (m: 'qr' | 'phone') => { cancelLogin(m === 'phone' ? 'phone' : 'out'); setMode(m) }
 
   let body: React.ReactNode
@@ -234,7 +221,7 @@ export function AccountSheet({ onClose, onAppearance }: { onClose: () => void; o
   }
 
   return (
-    <div className="modal-back" ref={back} onClick={close}>
+    <div className="modal-back" onClick={close}>
       <i className="dim" ref={dim} />
       <div className="modal glass" ref={modal} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
         <div className="modal-grab" {...handle}><i /></div>

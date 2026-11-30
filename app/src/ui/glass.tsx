@@ -267,6 +267,41 @@ export function useSheet(origin: string, onClose: () => void, beforeClose?: () =
   const closing = useRef(false)
   const drag = useRef<{ y: number; t: number; dy: number; v: number } | null>(null)
 
+  // 键盘弹出时：面板的高度和位置跟着“看得见的那块区域”走，输入框永远在键盘上方；
+  // 同时把系统为了露出输入框而推上去的页面拉回原位，否则底栏会跑到屏幕中间。
+  useEffect(() => {
+    const back = modal.current?.parentElement as HTMLElement | null
+    const app = back?.parentElement as HTMLElement | null
+    const vv = window.visualViewport
+    if (!back || !app) return
+    document.documentElement.classList.add('modal-open')
+    const fit = () => {
+      if (!vv) return
+      const box = app.getBoundingClientRect()
+      const top = Math.max(0, Math.round(vv.offsetTop - box.top))
+      const h = Math.max(200, Math.min(Math.round(vv.height), Math.round(box.height - top)))
+      back.style.top = `${top}px`
+      back.style.height = `${h}px`
+      back.style.bottom = 'auto'
+    }
+    const home = () => { if (window.scrollY) window.scrollTo(0, 0) }
+    const onFocus = (e: FocusEvent) => {
+      if (!(e.target instanceof HTMLElement) || !/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return
+      home(); setTimeout(() => { fit(); home() }, 80); setTimeout(() => { fit(); home() }, 320)
+    }
+    fit()
+    vv?.addEventListener('resize', fit)
+    vv?.addEventListener('scroll', fit)
+    document.addEventListener('focusin', onFocus)
+    return () => {
+      document.documentElement.classList.remove('modal-open')
+      vv?.removeEventListener('resize', fit)
+      vv?.removeEventListener('scroll', fit)
+      document.removeEventListener('focusin', onFocus)
+      back.style.top = back.style.height = back.style.bottom = ''
+    }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
   useLayoutEffect(() => {
     const m = modal.current
     if (!m) return
