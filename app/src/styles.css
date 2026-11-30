@@ -186,6 +186,14 @@ main::-webkit-scrollbar { display: none; }
 .chips { display: flex; flex-wrap: wrap; gap: 9px; }
 .chip { border-radius: 999px; padding: 0 16px; height: 38px; font-size: 14.5px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: scale 0.18s var(--spring); }
 .chip:active { scale: 0.94; }
+/* 最近搜索：点文字去搜，右边的 × 单独删这一条 */
+.search-chip { display: inline-flex; align-items: center; gap: 6px; padding: 0 6px 0 16px; }
+.search-chip .q { min-width: 0; max-width: 15em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: inherit; font: inherit; letter-spacing: inherit; text-align: left; }
+.search-chip .x { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
+  color: rgb(var(--ink) / 0.7); background: rgb(var(--ink) / 0.14);
+  transition: background 0.2s, color 0.2s, scale 0.2s var(--spring); }
+.search-chip .x:active { scale: 0.86; background: rgb(var(--ink) / 0.26); color: rgb(var(--ink)); }
+@media (hover: hover) { .search-chip .x:hover { background: rgb(var(--ink) / 0.22); color: rgb(var(--ink)); } }
 
 /* ---------- 歌曲行 ---------- */
 .list { margin: 0 -10px; }

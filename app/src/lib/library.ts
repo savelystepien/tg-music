@@ -25,6 +25,7 @@ interface LibraryState {
   removeDownload(id: string): void
   clearRecents(): void
   pushSearch(q: string): void
+  removeSearch(q: string): void
   clearSearches(): void
   patchTrack(id: string, patch: Partial<Track>): void
 }
@@ -90,6 +91,7 @@ export const useLibrary = create<LibraryState>((set, get) => {
       set((s) => ({ searches: [v, ...s.searches.filter((x) => x !== v)].slice(0, 12) }))
       save()
     },
+    removeSearch(q) { set((s) => ({ searches: s.searches.filter((x) => x !== q) })); save() },
     clearSearches() { set({ searches: [] }); save() },
     patchTrack(id, patch) {
       const apply = (list: Track[]) => list.map((t) => (t.id === id ? { ...t, ...patch } : t))

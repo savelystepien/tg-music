@@ -67,6 +67,21 @@ function Shelf({ title, tracks, onRemove, onClear }: { title: string; tracks: Tr
 
 const hello = () => { const h = new Date().getHours(); return h < 5 ? '夜深了' : h < 11 ? '早上好' : h < 14 ? '中午好' : h < 18 ? '下午好' : '晚上好' }
 
+/** 最近搜索的胶囊：点文字去搜，右边的 × 只删这一条 */
+function SearchChips({ items, limit, onPick }: { items: string[]; limit?: number; onPick: (q: string) => void }) {
+  const remove = useLibrary((s) => s.removeSearch)
+  return (
+    <div className="chips">
+      {items.slice(0, limit ?? items.length).map((q) => (
+        <div key={q} className="chip search-chip glass spot">
+          <button className="q" onClick={() => onPick(q)}>{q}</button>
+          <button className="x" aria-label={`删除“${q}”`} title="删除这条搜索" onClick={() => remove(q)}><Close size={11} /></button>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 export function HomePage({ demo, onSearch, onAccount }: { demo: boolean; onSearch: (q?: string) => void; onAccount: () => void }) {
   const recents = useLibrary((s) => s.recents)
   const favorites = useLibrary((s) => s.favorites)
@@ -87,7 +102,7 @@ export function HomePage({ demo, onSearch, onAccount }: { demo: boolean; onSearc
       {!!searches.length && (
         <section className="shelf">
           <h2>最近搜索</h2>
-          <div className="chips">{searches.slice(0, 8).map((q) => <button key={q} className="chip glass spot" onClick={() => onSearch(q)}>{q}</button>)}</div>
+          <SearchChips items={searches} limit={8} onPick={(q) => onSearch(q)} />
         </section>
       )}
       {demo && <Shelf title="演示曲目" tracks={demoTracks} />}
@@ -148,7 +163,7 @@ export function SearchPage({ initial, sourceKey, onAccount }: { initial: string;
       {!query && !!searches.length && (
         <section className="shelf">
           <div className="shelf-head"><h2>最近搜索</h2><button className="link" onClick={clearSearches}>清除</button></div>
-          <div className="chips">{searches.map((q) => <button key={q} className="chip glass spot" onClick={() => { setText(q); setQuery(q) }}>{q}</button>)}</div>
+          <SearchChips items={searches} onPick={(q) => { setText(q); setQuery(q) }} />
         </section>
       )}
       {!query && !searches.length && <div className="empty">输入歌名或歌手开始搜索</div>}
