@@ -25,6 +25,8 @@
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+/* iOS 在横竖屏切换后会自动放大网页文字一档，锁成 100% 保持字号稳定 */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 html, body, #root { height: 100%; }
 body { margin: 0; background: var(--amb-base, #07070c); color: var(--text); overscroll-behavior: none; overflow: hidden; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
