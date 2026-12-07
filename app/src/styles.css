@@ -290,7 +290,7 @@ main::-webkit-scrollbar { display: none; }
 .side-none { color: var(--text-3); font-size: 13.5px; padding: 10px; }
 
 /* ================= 播放页（从迷你播放条 / 侧栏封面原位放大） ================= */
-.sheet { --ink: 255 255 255; position: absolute; inset: 0; z-index: 20; background: #121218; color: #fff; overflow: hidden; visibility: hidden; transition: transform 0.35s var(--smooth), border-radius 0.3s; will-change: transform, opacity; }
+.sheet { --ink: 255 255 255; position: absolute; inset: 0; z-index: 20; background: #121218; color: #fff; overflow: hidden; overflow: clip; visibility: hidden; transition: transform 0.35s var(--smooth), border-radius 0.3s; will-change: transform, opacity; }
 .sheet.open { visibility: visible; }
 .sheet.pulling { transition: none; border-radius: 28px; }
 .sheet-bg { position: absolute; inset: -18%; background-size: cover; background-position: center; filter: blur(64px) saturate(1.7); transform: scale(1.15); transition: background-image 0.6s ease; }
@@ -299,7 +299,7 @@ main::-webkit-scrollbar { display: none; }
 .sheet-main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .grab { height: 34px; flex: none; display: grid; place-items: center; touch-action: none; cursor: grab; }
 .grab i { width: 38px; height: 5px; border-radius: 3px; background: rgb(var(--ink) / 0.4); }
-.stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .big-cover { width: min(100%, 46vh); touch-action: none; transition: scale 0.55s cubic-bezier(0.3, 1.5, 0.5, 1); }
 .big-cover.small { scale: 0.8; }
 .big-cover .cover { border-radius: 16px; box-shadow: 0 22px 54px rgba(0, 0, 0, 0.45); }
@@ -345,6 +345,24 @@ main::-webkit-scrollbar { display: none; }
 .queue-head { font-size: 13px; font-weight: 700; color: rgb(var(--ink) / 0.55); padding: 6px 10px 10px; letter-spacing: 0.02em; }
 .queue .row.is-active { background: rgb(var(--ink) / 0.14); }
 .queue .row.is-active .row-title { color: rgb(var(--ink)); }
+
+/* ================= 手机横屏：左右分栏，歌词不再被控件区挤没 ================= */
+@media (orientation: landscape) and (max-height: 560px) and (max-width: 999px) {
+  .sheet-body { max-width: none; padding: 6px calc(env(safe-area-inset-right, 0px) + 28px) calc(var(--safe-b) + 10px) calc(env(safe-area-inset-left, 0px) + 28px); }
+  .grab { height: 22px; }
+  .sheet-main { flex-direction: row; gap: clamp(20px, 4vw, 48px); }
+  .stage { flex: 1.1 1 0; min-width: 0; }
+  .controls { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+  .big-cover { width: min(100%, 62vh); }
+  .meta { margin-top: 0; }
+  .meta-cover { width: 44px; }
+  .scrub { margin-top: 10px; }
+  .transport { padding: 4px 8px 0; }
+  .transport .icon-btn { width: 60px; height: 60px; }
+  .tools { margin: 10px 0 0; }
+  /* 歌词留白不再按整个视口算，压到容器高度以内，内容区永远为正 */
+  .lyrics { padding: clamp(14px, 5vh, 32px) 0 clamp(64px, 26vh, 130px); }
+}
 
 /* ================= 弹层（登录 / 账号） ================= */
 .modal-back { position: absolute; inset: 0; z-index: 30; display: flex; align-items: flex-end; justify-content: center; }

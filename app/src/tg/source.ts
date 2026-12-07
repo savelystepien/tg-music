@@ -18,16 +18,28 @@ export const QUALITIES: { id: Quality; name: string; note: string }[] = [
 export const getQuality = (): Quality => (localStorage.getItem('quality') as Quality) || 'high'
 export const setQuality = (q: Quality) => localStorage.setItem('quality', q)
 
-// id 是 Bot 内部的平台名，kw 是搜索时附加的平台词；url 能由歌曲编号拼出链接的平台才有
-const PLATFORMS: (Platform & { kw: string; url?: (id: string) => string })[] = [
-  { id: 'netease', name: '网易云', kw: '163', url: (id) => `https://music.163.com/song?id=${id}` },
-  { id: 'qqmusic', name: 'QQ音乐', kw: 'qq', url: (id) => `https://y.qq.com/n/ryqq/songDetail/${id}` },
-  { id: 'kugou', name: '酷狗', kw: 'kugou' },
-  { id: 'kuwo', name: '酷我', kw: 'kuwo' },
-  { id: 'migu', name: '咪咕', kw: 'migu', url: (id) => `https://h5.nf.migu.cn/app/v4/p/share/song/index.html?id=${id}` },
-  { id: 'bilibili', name: 'B站', kw: 'bilibili', url: (id) => `https://www.bilibili.com/video/${id}` },
-  { id: 'applemusic', name: 'Apple Music', kw: 'apple' },
-  { id: 'spotify', name: 'Spotify', kw: 'spotify', url: (id) => `https://open.spotify.com/track/${id}` },
+// Bot 能搜的平台全在这里（它的 /help 里还有抖音，但不支持搜索，所以不列）。
+// kw 是内联查询 / /search 命令用的平台词，bot 是 Bot 内部平台名（按钮回调里出现）。
+// inline=false 的平台没有内联搜索，要发 /search 命令拿列表，再点它给的数字按钮取歌。
+interface BotPlatform extends Platform {
+  kw: string
+  bot: string
+  url?: (id: string) => string
+  inline?: boolean
+}
+const PLATFORMS: BotPlatform[] = [
+  { id: 'netease', name: '网易云', kw: '163', bot: 'netease', url: (id) => `https://music.163.com/song?id=${id}` },
+  { id: 'qqmusic', name: 'QQ音乐', kw: 'qq', bot: 'qqmusic', url: (id) => `https://y.qq.com/n/ryqq/songDetail/${id}` },
+  { id: 'kugou', name: '酷狗', kw: 'kugou', bot: 'kugou' },
+  { id: 'kuwo', name: '酷我', kw: 'kuwo', bot: 'kuwo' },
+  { id: 'migu', name: '咪咕', kw: 'migu', bot: 'migu', url: (id) => `https://h5.nf.migu.cn/app/v4/p/share/song/index.html?id=${id}` },
+  { id: 'qianqian', name: '千千', kw: 'qianqian', bot: 'qianqian', inline: false, url: (id) => `https://music.91q.com/song/${id}` },
+  { id: 'fivesing', name: '5sing', kw: '5sing', bot: 'fivesing', inline: false, url: (id) => { const [kind, num] = id.split('_'); return `https://5sing.kugou.com/${kind}/${num}.html` } },
+  { id: 'bilibili', name: '哔哩哔哩', kw: 'bilibili', bot: 'bilibili', url: (id) => `https://www.bilibili.com/video/${id}` },
+  { id: 'applemusic', name: 'Apple Music', kw: 'apple', bot: 'applemusic' },
+  { id: 'spotify', name: 'Spotify', kw: 'spotify', bot: 'spotify', url: (id) => `https://open.spotify.com/track/${id}` },
+  { id: 'jamendo', name: 'Jamendo', kw: 'jamendo', bot: 'jamendo', inline: false, url: (id) => `https://www.jamendo.com/track/${id}` },
+  { id: 'youtube', name: 'YouTube Music', kw: 'youtube', bot: 'youtubemusic', inline: false, url: (id) => `https://music.youtube.com/watch?v=${id}` },
 ]
 const platformOf = (id: string) => PLATFORMS.find((p) => p.id === id)
 const FAIL = /不可用|失败|出错|错误|未找到|找不到|没有找到|无法|不支持|unavailable|failed|error|not found|no result/i
@@ -59,7 +71,7 @@ function setup() {
   ctx.catch(() => { ctx = null })
   return ctx
 }
-export function resetSource() { ctx = null; recent.length = 0; listeners.clear(); fresh.clear() }
+export function resetSource() { ctx = null; recent.length = 0; listeners.clear(); fresh.clear(); cmdHits.clear(); searchCache.clear() }
 export const warmUp = () => void setup().catch(() => {})
 
 const docOf = (m: Msg | undefined) => {
@@ -146,6 +158,54 @@ async function inlineSearch(query: string, platform: string, quality: Quality): 
   return tracks
 }
 
+interface SearchHit { msgId: number; data: string; at: number; cmdId?: number }
+const cmdHits = new Map<string, SearchHit>() // /search 列表里每首歌对应的数字按钮
+const searchCache = new Map<string, { at: number; page: SearchPage }>()
+
+/** 解析 /search 命令的回复：文字列表 + 数字按钮，拼成曲目 */
+function parseCommandPage(m: Msg, p: BotPlatform, query: string): SearchPage {
+  const text = m.message || ''
+  const rows = new Map<number, { title: string; artists: string[] }>()
+  for (const line of text.split('\n')) {
+    const hit = line.match(/^\s*(\d+)\.\s*「(.+)」\s*-\s*(.+?)\s*$/)
+    if (!hit) continue
+    // YouTube Music 的歌手后面会跟「/ 1.4B plays」，去掉它
+    const artists = hit[3].replace(/\s*\/\s*[\d.,]+\s*[KMB]?\s*plays\s*$/i, '').split(/\s*\/\s*/).filter(Boolean)
+    rows.set(Number(hit[1]), { title: hit[2].trim(), artists })
+  }
+  const tracks: Track[] = []
+  // Bot 的下载进度和成品音频都会回复到「/search 命令」那条消息上，按它认领结果，预加载并发时不会串台
+  const cmdId = m.replyTo?.replyToMsgId
+  for (const row of (m.replyMarkup as Api.ReplyInlineMarkup | undefined)?.rows ?? []) {
+    for (const b of row.buttons) {
+      const btn = b as Api.KeyboardButtonCallback
+      if (!/^\d+$/.test(btn.text || '') || !btn.data) continue
+      const data = btn.data.toString('utf8')
+      const parts = data.split(/\s+/)
+      const info = rows.get(Number(btn.text))
+      if (parts[0] !== 'music' || parts.length < 4 || parts[1] !== p.bot || !info) continue
+      const id = `${p.id}:${parts[2]}`
+      if (tracks.some((t) => t.id === id)) continue
+      cmdHits.set(id, { msgId: m.id, data, at: Date.now(), cmdId })
+      tracks.push({ id, title: info.title, artists: info.artists.length ? info.artists : ['未知'], platform: p.name, q: query })
+    }
+  }
+  const pm = text.match(/第\s*(\d+)\s*\/\s*(\d+)\s*页/)
+  return { tracks, page: pm ? Number(pm[1]) : 1, pages: pm ? Number(pm[2]) : 1 }
+}
+
+/** 没有内联结果的平台：发 /search 命令，等 Bot 回一张结果列表 */
+async function commandSearch(query: string, p: BotPlatform): Promise<SearchPage> {
+  const m = await ask(`/search ${query.trim()} ${p.kw}`, (x) => !!x.replyMarkup || /未找到|不支持|失败/.test(x.message || ''), 30000)
+  const page = parseCommandPage(m, p, query.trim())
+  // 记住按钮和消息编号，下次点同一首歌不用再搜一遍
+  for (const t of page.tracks) {
+    const hit = cmdHits.get(t.id)
+    if (hit) void idbSet(`cmd:${t.id}`, hit).catch(() => {})
+  }
+  return page
+}
+
 /** 把内联结果发进与 Bot 的聊天，等它被改成音频 */
 async function sendInline(track: Track, quality: Quality): Promise<Msg> {
   const { client, bot, api } = await setup()
@@ -179,6 +239,45 @@ async function sendInline(track: Track, quality: Quality): Promise<Msg> {
   throw new Error('在这个平台上找不到这首歌了')
 }
 
+/** 浏览器里 Buffer 由垫片提供；把按钮里的字符串还原成回调需要的字节 */
+const buttonBytes = (s: string) => (globalThis as unknown as { Buffer: { from(text: string, enc?: string): never } }).Buffer.from(s, 'utf8')
+
+/** 点 /search 列表里的数字按钮，等 Bot 把这首歌变成音频 */
+async function pressSearchResult(track: Track, p: BotPlatform): Promise<Msg> {
+  const { client, bot, api } = await setup()
+  // 按下按钮和下载是两件事：只有"按钮本身失效"才值得重新搜一次；
+  // Bot 下载失败或超时就直接报错，免得重复排进它的下载队列
+  const trigger = async (hit: SearchHit) => {
+    const mark = recent.length
+    await client.invoke(new api.messages.GetBotCallbackAnswer({ peer: bot, msgId: hit.msgId, data: buttonBytes(hit.data) }))
+    return mark
+  }
+  const awaitAudio = (hit: SearchHit, mark: number): Promise<Msg> => {
+    // 只认这条搜索命令的结果：进度和音频都回复在它下面；老记录没有 cmdId 时退回"任意新音频"
+    const mine = hit.cmdId
+      ? (m: Msg) => m.id === hit.msgId || m.replyTo?.replyToMsgId === hit.cmdId || m.replyTo?.replyToMsgId === hit.msgId
+      : () => true
+    return waitFor(mine, isAudio, mark, 300000)
+  }
+  const saved = cmdHits.get(track.id) ?? ((await idbGet(`cmd:${track.id}`).catch(() => null)) as SearchHit | null)
+  if (saved) {
+    let mark: number | null = null
+    try { mark = await trigger(saved) } catch { /* 搜索消息可能被删了或按钮过期，下面重新搜一次 */ }
+    if (mark !== null) return awaitAudio(saved, mark)
+  }
+  for (const q of [track.q, `${track.title} ${track.artists[0] ?? ''}`]) {
+    if (!q) continue
+    const page = await commandSearch(q, p)
+    const same = page.tracks.find((t) => sameSong(t, track))
+    const hit = same && cmdHits.get(same.id)
+    if (!hit) continue
+    let mark: number
+    try { mark = await trigger(hit) } catch { continue }
+    return awaitAudio(hit, mark)
+  }
+  throw new Error('在这个平台上找不到这首歌了')
+}
+
 export function parseLrc(text: string): LyricLine[] {
   const out: LyricLine[] = []
   for (const raw of text.split(/\r?\n/)) {
@@ -204,7 +303,22 @@ export const telegramSource: MusicSource = {
   platforms: PLATFORMS.map(({ id, name }) => ({ id, name })),
 
   async search(query, page = 1, platform = 'netease'): Promise<SearchPage> {
-    return { tracks: await inlineSearch(query, platform, getQuality()), page, pages: 1 }
+    const p = platformOf(platform) ?? PLATFORMS[0]
+    // 平台 tab 点来点去会反复触发搜索，一分钟内同样的查询直接用上次结果，少麻烦 Bot
+    const key = `${p.id}|${page}|${getQuality()}|${query.trim()}`
+    const cached = searchCache.get(key)
+    if (cached && Date.now() - cached.at < 60000) return cached.page
+    try {
+      const value = p.inline === false
+        ? await commandSearch(query, p)
+        : { tracks: await inlineSearch(query, p.id, getQuality()), page, pages: 1 }
+      searchCache.set(key, { at: Date.now(), page: value })
+      return value
+    } catch (e) {
+      const m = String((e as { errorMessage?: string; message?: string })?.errorMessage || (e as Error)?.message || e)
+      const wait = m.match(/FLOOD_WAIT_(\d+)/)
+      throw new Error(wait ? `搜索太频繁，请 ${wait[1]} 秒后再试` : m)
+    }
   },
 
   load(track, onProgress): Promise<Loaded> {
@@ -257,7 +371,13 @@ async function loadTrack(track: Track, key: string, quality: Quality, onProgress
   let msg = meta?.msgId ? await fetchMsg(meta.msgId).catch(() => undefined) : undefined
   if (!msg || !isAudio(msg)) {
     const url = knownUrl(track, meta)
-    msg = url ? await ask(`/music ${url} ${quality}`, isAudio) : await sendInline(track, quality)
+    const platform = platformOf(track.id.slice(0, track.id.indexOf(':')))
+    if (platform?.inline === false) {
+      // 千千 / 5sing / Jamendo / YouTube Music：点 /search 列表里的按钮，取不到再退回歌曲链接
+      try { msg = await pressSearchResult(track, platform) } catch (e) { if (!url) throw e; msg = await ask(`/music ${url} ${quality}`, isAudio) }
+    } else {
+      msg = url ? await ask(`/music ${url} ${quality}`, isAudio) : await sendInline(track, quality)
+    }
   }
   const msgId = msg.id
   const doc = docOf(msg)!

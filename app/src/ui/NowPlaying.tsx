@@ -52,11 +52,23 @@ function LyricsView() {
   let active = -1
   const timed = !!lyrics?.some((l) => l.t >= 0)
   if (lyrics && timed) for (let i = 0; i < lyrics.length; i++) { if (lyrics[i].t <= time + 0.25) active = i; else break }
+  const center = (smooth: boolean) => {
+    const el = box.current?.querySelector<HTMLElement>('.is-now')
+    if (!el || !box.current) return
+    // offsetTop 相对的是 .sheet-body，要减掉歌词容器自己的偏移，不然每次都多滚一截
+    const top = el.offsetTop - box.current.offsetTop - box.current.clientHeight * 0.32
+    box.current.scrollTo({ top: Math.max(0, top), behavior: smooth ? 'smooth' : 'auto' })
+  }
   useEffect(() => {
     if (Date.now() - touched.current < 2500) return
-    const el = box.current?.querySelector<HTMLElement>('.is-now')
-    if (el && box.current) box.current.scrollTo({ top: el.offsetTop - box.current.clientHeight * 0.32, behavior: 'smooth' })
-  }, [active])
+    center(true)
+  }, [active]) // eslint-disable-line react-hooks/exhaustive-deps
+  // 旋转屏幕 / 改变窗口大小后重新量一次，当前行不会留在旧布局的滚动位置上
+  useEffect(() => {
+    const onResize = () => center(false)
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   if (!lyrics) return <div className="lyrics empty-lyrics">正在找歌词…</div>
   if (!lyrics.length) return <div className="lyrics empty-lyrics">这首歌没有歌词</div>
   return (

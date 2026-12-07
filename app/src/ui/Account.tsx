@@ -163,7 +163,7 @@ export function AccountSheet({ onClose, onAppearance }: { onClose: () => void; o
       </div>
       <div className="set-label">音质</div>
       <GlassTabs className="glass quality" label="音质" items={QUALITIES.map((q) => ({ id: q.id, label: q.name }))} value={quality} onChange={(q) => { setQ(q); setQuality(q) }} />
-      <p className="set-note">{QUALITIES.find((q) => q.id === quality)?.note}。对之后播放的歌生效；个别平台没有对应音质时会给最接近的。</p>
+      <p className="set-note">{QUALITIES.find((q) => q.id === quality)?.note}。对之后播放的歌生效；个别平台没有对应音质时会给最接近的，千千、5sing、Jamendo、YouTube Music 以 Bot 给的音质为准。</p>
       <button className="pill danger glass" onClick={() => void logout()}>退出登录</button>
       <div className="note">退出后会清除这台设备上保存的登录凭证，收藏和播放记录不受影响。</div>
       <p className="diag">屏幕 {screen.width}×{screen.height} · 窗口 {innerWidth}×{innerHeight} · 可视 {Math.round(visualViewport?.height ?? 0)} · 文档 {document.documentElement.clientHeight} · {document.documentElement.classList.contains('tall') ? '已撑满' : '默认'} · {(navigator as { standalone?: boolean }).standalone ? '主屏幕' : '浏览器'}</p>

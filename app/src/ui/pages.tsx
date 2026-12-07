@@ -93,7 +93,7 @@ export function HomePage({ demo, onSearch, onAccount }: { demo: boolean; onSearc
       {(empty || demo) && (
         <div className="hero glass spot">
           <div className="hero-title">{demo ? '欢迎来到音乐小屋' : '想听什么？'}</div>
-          <div className="hero-sub">{demo ? '现在是演示模式，曲目由浏览器合成。点右上角的头像登录 Telegram，就能搜索八个平台的歌。' : '搜索歌名或歌手，点一下就播放。'}</div>
+          <div className="hero-sub">{demo ? '现在是演示模式，曲目由浏览器合成。点右上角的头像登录 Telegram，就能搜索十二个平台的歌。' : '搜索歌名或歌手，点一下就播放。'}</div>
           <button className="pill primary spot" onClick={() => onSearch()}><SearchIcon size={18} />去搜索</button>
         </div>
       )}
