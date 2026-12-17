@@ -95,22 +95,35 @@ export const usePlayer = create<PlayerState>((set, get) => {
     if (cur?.id === id) setMeta(cur)
   }
 
-  audio.addEventListener('playing', () => set({ status: 'playing' }))
-  audio.addEventListener('pause', () => { if (get().status === 'playing') set({ status: 'paused' }) })
-  audio.addEventListener('waiting', () => { if (get().status === 'playing') set({ status: 'loading' }) })
-  audio.addEventListener('timeupdate', () => set({ time: audio.currentTime }))
-  audio.addEventListener('durationchange', () => { if (isFinite(audio.duration) && audio.duration > 0.5) set({ duration: audio.duration }) })
-  audio.addEventListener('ended', () => { if (audio.src !== SILENCE) get().next(true) })
-  audio.addEventListener('error', () => { if (audio.src && audio.src !== SILENCE && get().status !== 'idle') set({ status: 'error', error: '这首歌无法播放' }) })
-
-  if ('mediaSession' in navigator) {
+  // 锁屏按钮：iOS 只在有声音在放时才有接收按钮的对象，停播后它会被销毁、再开播时重建成空的。
+  // 空的时候系统就用默认的 ±10 秒快进快退，所以每次开播都要重新登记一遍。
+  // 开播的那一刻接收对象可能还没建好，所以在开播后第一次 timeupdate 时再补登一次。
+  function bindMediaSession() {
+    if (!('mediaSession' in navigator)) return
     const ms = navigator.mediaSession
     ms.setActionHandler('play', () => get().toggle())
     ms.setActionHandler('pause', () => get().toggle())
     ms.setActionHandler('nexttrack', () => get().next())
     ms.setActionHandler('previoustrack', () => get().prev())
     ms.setActionHandler('seekto', (d) => d.seekTime != null && get().seek(d.seekTime))
+    // 明确关掉快进快退：只要它们在，iOS 就会用它们顶掉上一首 / 下一首
+    ms.setActionHandler('seekbackward', null)
+    ms.setActionHandler('seekforward', null)
   }
+  let rebind = false
+
+  audio.addEventListener('playing', () => { set({ status: 'playing' }); bindMediaSession(); rebind = true })
+  audio.addEventListener('pause', () => { if (get().status === 'playing') set({ status: 'paused' }) })
+  audio.addEventListener('waiting', () => { if (get().status === 'playing') set({ status: 'loading' }) })
+  audio.addEventListener('timeupdate', () => {
+    set({ time: audio.currentTime })
+    if (rebind) { rebind = false; bindMediaSession() }
+  })
+  audio.addEventListener('durationchange', () => { if (isFinite(audio.duration) && audio.duration > 0.5) set({ duration: audio.duration }) })
+  audio.addEventListener('ended', () => { if (audio.src !== SILENCE) get().next(true) })
+  audio.addEventListener('error', () => { if (audio.src && audio.src !== SILENCE && get().status !== 'idle') set({ status: 'error', error: '这首歌无法播放' }) })
+
+  bindMediaSession()
 
   return {
     queue: [], index: -1, status: 'idle', loadRatio: 0, time: 0, duration: 0,
