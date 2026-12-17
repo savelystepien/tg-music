@@ -113,3 +113,5 @@ A liquid-glass web player for Telegram music bots. Open the [web app](https://sa
 ## 许可
 
 MIT
+
+液态玻璃的材质（染色、轻模糊、边缘受光与斜面）移植自 [Glasswork](https://github.com/kubai087/glasswork) 的 Lumno 预设，MIT License，Copyright (c) 2026 Kubai087。

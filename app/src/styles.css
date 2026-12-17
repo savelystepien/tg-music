@@ -36,11 +36,65 @@ h1, h2, p { margin: 0; }
 ::selection { background: rgba(255, 90, 110, 0.5); }
 
 /* ================= 液态玻璃材质 ================= */
-.glass {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.05) 60%, rgba(255, 255, 255, 0.08));
-  -webkit-backdrop-filter: blur(28px) saturate(175%);
-  backdrop-filter: blur(28px) saturate(175%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), inset 0 -1px 0 rgba(255, 255, 255, 0.05), inset 0 0 0 0.5px rgba(255, 255, 255, 0.16), 0 14px 40px rgba(0, 0, 0, 0.28);
+/* 材质移植自 Glasswork 的 Lumno 预设（https://github.com/kubai087/glasswork，MIT License，Copyright (c) 2026 Kubai087）。
+   一块玻璃只由三样东西决定：
+   - background：一层很薄的染色。浓淡由 --g-density 决定（0 最透，1 最浓）：背后越乱、上面字越多，就该越浓
+   - backdrop-filter：只轻轻模糊 2px，再提饱和度、调亮度，所以是"清玻璃"而不是"磨砂"
+   - box-shadow：左上和右下两道受光的边、一圈细线、内侧一圈斜面和一点投影，看起来像有厚度的玻璃板
+   两种玻璃：深色配色用"烟色玻璃"（亮度 < 1，把背后压暗而不发灰）；亮色配色用"清玻璃"（一层薄白，背后颜色加深、提亮）。
+   播放页（.sheet）永远是深色，所以它里面也永远用烟色玻璃。 */
+:root, .sheet {
+  --g-tint: 30 30 34; --g-thin: 0.16; --g-dense: 0.38; --g-sat: 1.6; --g-bri: 0.8;
+  --g-rim: 1px; --g-rim-b: 0.5px; --g-rim-s: -0.5px;
+  --g-rim-1: 0.46; --g-rim-2: 0.18; --g-hair: 0.06; --g-edge: 0.28; --g-drop: 0.22;
+  --g-bevel-t: 0.18; --g-bevel-l: 0.07; --g-bevel-r: 0.04; --g-bevel-b: 0.08;
+  --g-blur: 2; --g-density: 0.35;
+  /* 光影在这里算好再往下继承，所以 .sheet 里拿到的是烟色玻璃的那一套 */
+  --g-shadow:
+    inset var(--g-rim) var(--g-rim) var(--g-rim-b) var(--g-rim-s) rgb(255 255 255 / var(--g-rim-1)),
+    inset calc(var(--g-rim) * -1) calc(var(--g-rim) * -1) var(--g-rim-b) var(--g-rim-s) rgb(255 255 255 / var(--g-rim-2)),
+    inset 0 0 0 0.5px rgb(255 255 255 / var(--g-hair)),
+    0 0 0 0.5px rgb(0 0 0 / var(--g-edge)),
+    0 4px 16px rgb(0 0 0 / var(--g-drop)),
+    inset 0 6px 8px -6px rgb(255 255 255 / var(--g-bevel-t)),
+    inset 4px 0 8px -6px rgb(255 255 255 / var(--g-bevel-l)),
+    inset -4px 0 8px -6px rgb(255 255 255 / var(--g-bevel-r)),
+    inset 0 -6px 8px -6px rgb(0 0 0 / var(--g-bevel-b));
+}
+.light {
+  --g-tint: 255 255 255; --g-thin: 0.06; --g-dense: 0.22; --g-sat: 1.8; --g-bri: 1.06;
+  --g-rim: 1.5px; --g-rim-b: 1px; --g-rim-s: -1px;
+  --g-rim-1: 1; --g-rim-2: 0.6; --g-hair: 0.3; --g-edge: 0.12; --g-drop: 0.1;
+  --g-bevel-t: 0.5; --g-bevel-l: 0.22; --g-bevel-r: 0.12; --g-bevel-b: 0.06;
+}
+/* --g-lens 是 Chrome 上的边缘折射（lens.ts 按每块玻璃的尺寸单独生成，别的浏览器里它是空的）。
+   不能让它继承：子元素拿到父元素那张贴图，画面会按父元素的尺寸被扭曲 */
+@property --g-lens { syntax: '*'; inherits: false; }
+/* 所有无色玻璃共用这一条 */
+.glass, .pill, .chip, .round, .round-close, .card-play, .search-box .clear, .head-me, .dock-tip {
+  --g-alpha: min(0.95, calc(var(--g-thin) + (var(--g-dense) - var(--g-thin)) * var(--g-density)));
+  --g-filter: blur(calc(var(--g-blur) * 1px)) saturate(var(--g-sat)) brightness(var(--g-bri));
+  background: rgb(var(--g-tint) / var(--g-alpha));
+  -webkit-backdrop-filter: var(--g-filter);
+  backdrop-filter: var(--g-filter) var(--g-lens,);
+  box-shadow: var(--g-shadow);
+}
+/* 每块玻璃的浓淡：背后是柔和的背景光就淡一点（默认 0.35）；字多、背后会滚过歌曲列表就浓一点 */
+.pill, .chip, .round, .round-close, .card-play, .search-box .clear, .head-me { --g-density: 0.6; }
+.toast, .dock-tip { --g-density: 0.9; }
+/* 停靠栏和迷你播放条下面一直有歌曲列表滚过，2px 模糊会让背后的字和上面的图标打架，所以多模糊一点 */
+.dock-bg, .mini { --g-density: 1; --g-blur: 4; }
+/* 大面板（弹出面板、电脑版右侧栏）上字最多。想更透就把数字调小，想更好读就调大：
+   - 弹出面板背后是整个页面，最浓、模糊最多，背后的字才不会和面板上的字打架
+   - 外观面板要能看见背后的真背景（选背景时用），所以比别的面板透
+   - 电脑版右侧栏背后只有柔和的背景光，没有文字 */
+.modal { --g-density: 2; --g-blur: 14; }
+.modal.look { --g-density: 1; --g-blur: 6; }
+.side { --g-density: 0.8; --g-blur: 4; }
+@media (prefers-reduced-transparency: reduce) {
+  .glass, .pill, .chip, .round, .round-close, .card-play, .search-box .clear, .head-me, .dock-tip {
+    background: rgb(var(--g-tint) / 0.96); -webkit-backdrop-filter: none; backdrop-filter: none;
+  }
 }
 
 /* 选中胶囊：位置和宽度由弹簧物理逐帧驱动（见 glass.tsx），这里只管材质和形变 */
@@ -48,13 +102,16 @@ h1, h2, p { margin: 0; }
   position: absolute; top: 4px; bottom: 4px; left: 0; width: 0; border-radius: 999px; pointer-events: none; z-index: 0;
   transform: scale(var(--lift, 1), calc(var(--lift, 1) * var(--sy, 1)));
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.36), rgba(255, 255, 255, 0.13));
-  -webkit-backdrop-filter: blur(10px) saturate(190%) brightness(1.18);
-  backdrop-filter: blur(10px) saturate(190%) brightness(1.18);
+  -webkit-backdrop-filter: blur(2px) saturate(1.6) brightness(1.14);
+  backdrop-filter: blur(2px) saturate(1.6) brightness(1.14) var(--g-lens,);
   box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.75), inset 0 -1px 1px rgba(255, 255, 255, 0.16), inset 0 0 14px rgba(255, 255, 255, 0.12), 0 6px 16px rgba(0, 0, 0, 0.28);
   transition: opacity 0.3s; will-change: left, width, transform;
 }
-/* 支持折射的浏览器：胶囊浮在内容上方当透镜，通透少雾，边缘带高光和一点红蓝色边 */
+/* 支持折射的浏览器：胶囊浮在内容上方当透镜，通透少雾，边缘带高光和一点红蓝色边。
+   它盖在图标和文字上面，所以不能模糊，否则选中的图标会变糊 */
 .lens .gpill {
+  -webkit-backdrop-filter: saturate(1.6) brightness(1.14);
+  backdrop-filter: saturate(1.6) brightness(1.14) var(--g-lens,);
   z-index: 2;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.03) 42%, rgba(255, 255, 255, 0.11));
   box-shadow: inset 0 1.5px 1px -0.5px rgba(255, 255, 255, 0.95), inset 0 -1.5px 1px -0.5px rgba(255, 255, 255, 0.42), inset 0 0 0 0.5px rgba(255, 255, 255, 0.28), inset 0 0 10px rgba(255, 255, 255, 0.08), 0 8px 20px rgba(0, 0, 0, 0.3), 0 1px 3px rgba(0, 0, 0, 0.2);
@@ -181,7 +238,7 @@ main::-webkit-scrollbar { display: none; }
 .card:active { scale: 0.96; }
 .card-art { position: relative; }
 .card-art .cover { border-radius: 14px; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3); }
-.card-play { position: absolute; right: 8px; bottom: 8px; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: rgba(20, 20, 26, 0.5); -webkit-backdrop-filter: blur(12px) saturate(180%); backdrop-filter: blur(12px) saturate(180%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 6px 14px rgba(0, 0, 0, 0.3); opacity: 0; translate: 0 6px; transition: opacity 0.25s, translate 0.3s var(--spring); padding-left: 2px; }
+.card-play { position: absolute; right: 8px; bottom: 8px; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; opacity: 0; translate: 0 6px; transition: opacity 0.25s, translate 0.3s var(--spring); padding-left: 2px; }
 .card.spot-on .card-play { opacity: 1; translate: 0 0; }
 .card-title { margin-top: 11px; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 2px; }
 .card-sub { font-size: 13px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; padding: 0 2px; }
@@ -219,10 +276,10 @@ main::-webkit-scrollbar { display: none; }
 
 /* ---------- 搜索 ---------- */
 .search-box { display: flex; align-items: center; gap: 9px; border-radius: 999px; padding: 0 12px 0 16px; height: 50px; color: var(--text-2); margin-bottom: 12px; transition: box-shadow 0.25s; }
-.search-box:focus-within { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), inset 0 0 0 1px rgba(255, 255, 255, 0.4), 0 14px 40px rgba(0, 0, 0, 0.3); }
+.search-box:focus-within { box-shadow: var(--g-shadow), inset 0 0 0 1px rgb(var(--ink) / 0.4); }
 .search-box input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font-size: 17px; color: var(--text); height: 100%; }
 .search-box input::placeholder { color: var(--text-2); }
-.search-box .clear { width: 22px; height: 22px; border-radius: 50%; background: rgb(var(--ink) / 0.3); color: #1a1a20; display: grid; place-items: center; flex: none; }
+.search-box .clear { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; flex: none; }
 .platforms { margin-bottom: 20px; width: fit-content; }
 .results { position: relative; }
 
@@ -244,7 +301,7 @@ main::-webkit-scrollbar { display: none; }
 /* ================= 底部：迷你播放条 + 玻璃停靠栏 ================= */
 .float { position: absolute; left: 0; right: 0; bottom: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 0 12px calc(var(--safe-b) + 6px); pointer-events: none; transition: opacity 0.25s; }
 .float > * { pointer-events: auto; }
-.mini { width: min(100%, 460px); height: var(--mini-h); border-radius: 22px; display: flex; align-items: center; gap: 10px; padding: 0 6px 0 9px; position: relative; overflow: hidden; cursor: pointer; animation: mini-in 0.45s var(--spring) both; background: linear-gradient(135deg, rgba(60, 60, 72, 0.5), rgba(30, 30, 38, 0.42)); }
+.mini { width: min(100%, 460px); height: var(--mini-h); border-radius: 22px; display: flex; align-items: center; gap: 10px; padding: 0 6px 0 9px; position: relative; overflow: hidden; cursor: pointer; animation: mini-in 0.45s var(--spring) both; }
 @keyframes mini-in { from { translate: 0 24px; opacity: 0; } }
 .mini .cover { width: 42px; border-radius: 10px; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3); }
 .mini-text { flex: 1; min-width: 0; }
@@ -255,7 +312,7 @@ main::-webkit-scrollbar { display: none; }
 
 .dock { display: flex; justify-content: center; }
 .dock-inner { position: relative; display: flex; gap: 0; padding: 6px; --grow: 0px; }
-.dock-bg { position: absolute; top: 0; bottom: 0; left: calc(var(--grow) * -1); right: calc(var(--grow) * -1); border-radius: 999px; background: linear-gradient(135deg, rgba(70, 70, 84, 0.46), rgba(28, 28, 36, 0.4)); transition: left 0.28s var(--smooth), right 0.28s var(--smooth); }
+.dock-bg { position: absolute; top: 0; bottom: 0; left: calc(var(--grow) * -1); right: calc(var(--grow) * -1); border-radius: 999px; transition: left 0.28s var(--smooth), right 0.28s var(--smooth); }
 .dock-inner.hovering .dock-bg { transition-duration: 0.08s; }
 /* 选中胶囊：静止时比停靠栏小一圈、嵌在里面；切换时微微鼓起，按住拖动时鼓成比栏还大的水滴 */
 .dock-pill { top: 6px; bottom: 6px; border-radius: 999px; transform-origin: 50% 100%; --L: calc(1 + (var(--lift, 1) - 1) * 1.9);
@@ -268,7 +325,7 @@ main::-webkit-scrollbar { display: none; }
 .dock-icon { position: relative; display: grid; place-items: center; transition: scale 0.18s var(--spring); }
 .dock-me { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 14px; font-weight: 700; color: rgb(var(--ink)); background: linear-gradient(180deg, #ff7384, #f23d63); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5); }
 .dock-badge { position: absolute; top: -2px; right: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px rgba(30, 30, 38, 0.9); }
-.dock-tip { position: absolute; bottom: calc(100% + 16px); left: 50%; translate: -50% 4px; padding: 5px 10px; border-radius: 10px; font-size: 12px; font-weight: 600; white-space: nowrap; color: #fff; background: rgba(40, 40, 50, 0.72); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.2), 0 6px 16px rgba(0, 0, 0, 0.3); opacity: 0; pointer-events: none; transition: opacity 0.18s, translate 0.25s var(--spring); scale: calc(1 / var(--s, 1)); }
+.dock-tip { position: absolute; bottom: calc(100% + 16px); left: 50%; translate: -50% 4px; padding: 5px 10px; border-radius: 10px; font-size: 12px; font-weight: 600; white-space: nowrap; color: rgb(var(--ink)); opacity: 0; pointer-events: none; transition: opacity 0.18s, translate 0.25s var(--spring); scale: calc(1 / var(--s, 1)); }
 @media (hover: hover) { .dock-item:hover .dock-tip { opacity: 1; translate: -50% 0; } }
 
 /* ================= 电脑版右侧面板 ================= */
@@ -311,7 +368,7 @@ main::-webkit-scrollbar { display: none; }
 .meta-text { flex: 1; min-width: 0; }
 .meta-title { font-size: 21px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .meta-sub { font-size: 17px; color: rgb(var(--ink) / 0.66); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
-.round { width: 38px; height: 38px; border-radius: 50%; background: rgb(var(--ink) / 0.16); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3); display: grid; place-items: center; flex: none; transition: scale 0.22s cubic-bezier(0.3, 1.8, 0.5, 1), background 0.2s; position: relative; }
+.round { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; flex: none; transition: scale 0.22s cubic-bezier(0.3, 1.8, 0.5, 1), background 0.2s; position: relative; }
 .round::after { content: ''; position: absolute; inset: -4px; }
 .round:active { scale: 0.82; }
 .round.on { background: #fff; color: var(--accent); }
@@ -370,9 +427,9 @@ main::-webkit-scrollbar { display: none; }
 /* ================= 弹层（登录 / 账号） ================= */
 .modal-back { position: absolute; inset: 0; z-index: 30; display: flex; align-items: flex-end; justify-content: center; }
 .dim { position: absolute; inset: 0; background: rgba(4, 4, 8, 0.5); }
-.modal { width: 100%; max-width: 480px; overscroll-behavior: contain; max-height: min(94%, 100%); background: linear-gradient(160deg, rgba(64, 64, 78, 0.72), rgba(26, 26, 34, 0.78)); border-radius: 30px 30px 0 0; padding: 12px 22px calc(var(--safe-b) + 24px); max-height: 94%; overflow-y: auto; scrollbar-width: none; }
+.modal { width: 100%; max-width: 480px; overscroll-behavior: contain; max-height: min(94%, 100%); border-radius: 30px 30px 0 0; padding: 12px 22px calc(var(--safe-b) + 24px); max-height: 94%; overflow-y: auto; scrollbar-width: none; }
 .modal-top { display: flex; justify-content: flex-end; }
-.round-close { background: rgb(var(--ink) / 0.14); min-width: 32px; min-height: 32px; width: 32px; height: 32px; color: var(--text-2); margin-bottom: 4px; }
+.round-close { min-width: 32px; min-height: 32px; width: 32px; height: 32px; color: var(--text-2); margin-bottom: 4px; }
 .modal h2 { font-size: 26px; font-weight: 800; letter-spacing: -0.01em; }
 .modal .lead { color: var(--text-2); font-size: 15px; line-height: 1.55; margin: 8px 0 18px; }
 .qr-wrap { display: grid; place-items: center; margin: 4px 0 14px; }
@@ -430,11 +487,11 @@ main::-webkit-scrollbar { display: none; }
   .blob, .ambient::after { animation: none !important; }
 }
 
-/* 折射模式下面板更通透：色调压暗一点保证可读，不再靠重模糊 */
-.lens .dock-bg { background: linear-gradient(135deg, rgba(48, 48, 60, 0.3), rgba(14, 14, 20, 0.3)); }
-.lens .mini { background: linear-gradient(135deg, rgba(48, 48, 60, 0.34), rgba(14, 14, 20, 0.36)); }
-.lens .dock-item, .lens .mini { text-shadow: 0 1px 6px rgba(0, 0, 0, 0.45); }
-.lens .dock-icon svg, .lens .mini svg { filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.45)); }
+/* 玻璃变清透以后，停靠栏和播放条上的字和图标垫一层淡淡的影子，背后滚过什么都看得清；亮色玻璃上不用 */
+.dock-item, .mini { text-shadow: 0 1px 6px rgba(0, 0, 0, 0.45); }
+.dock-icon svg, .mini svg { filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.45)); }
+.light .dock-item, .light .mini { text-shadow: none; }
+.light .dock-icon svg, .light .mini svg { filter: none; }
 
 /* 按住拖动时，水滴边缘浮出一圈很细的珠光色，像肥皂泡 */
 .lens .dock-pill::after { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; background: conic-gradient(from 210deg, rgba(255, 190, 210, 0.75), rgba(255, 255, 255, 0.9), rgba(170, 220, 255, 0.75), rgba(255, 245, 200, 0.6), rgba(200, 255, 230, 0.7), rgba(255, 190, 210, 0.75)); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); opacity: 0; transition: opacity 0.3s; }
@@ -448,32 +505,28 @@ main::-webkit-scrollbar { display: none; }
 .mirror .dock-pill { z-index: 2; }
 
 /* ================= 统一的液态玻璃按钮 ================= */
-/* 无色玻璃：顶部一道弧形高光 + 上亮下暗的通透底 + 底部内侧一圈聚光；按下时像水滴一样被压扁再弹回 */
+/* 材质在最上面的"液态玻璃材质"里，这里只管字色和手感：按下时像水滴一样被压扁再弹回 */
 .pill, .chip, .round, .round-close, .card-play, .search-box .clear {
-  background: radial-gradient(120% 78% at 50% -6%, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0) 62%), linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.04) 48%, rgba(255, 255, 255, 0.11));
-  -webkit-backdrop-filter: blur(16px) saturate(180%); backdrop-filter: blur(16px) saturate(180%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), inset 0 -1px 0 rgba(255, 255, 255, 0.14), inset 0 0 0 0.5px rgba(255, 255, 255, 0.2), inset 0 -9px 14px -9px rgba(255, 255, 255, 0.26), 0 8px 20px rgba(0, 0, 0, 0.2);
   color: rgb(var(--ink)); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
   transition: scale 0.42s var(--spring), filter 0.25s, box-shadow 0.3s, background 0.3s;
 }
 .pill:active, .chip:active, .round:active, .round-close:active { scale: 0.96 0.9; filter: brightness(1.12); transition-duration: 0.09s, 0.09s, 0.3s, 0.3s; }
 @media (hover: hover) { .pill:hover, .chip:hover, .round:hover, .round-close:hover { filter: brightness(1.1); } }
-.search-box .clear { color: rgb(var(--ink)); }
-.card-play { background-color: rgba(20, 20, 26, 0.3); }
 
-/* 有色玻璃：同一块玻璃染上香槟到玫瑰的渐变，背后的颜色仍然透得过来，底部带一圈同色的柔光 */
+/* 有色玻璃：同一种清玻璃，只是染上香槟到玫瑰的颜色；边缘的受光、斜面和无色玻璃一样，外面多一圈同色的柔光 */
 .pill.primary, .round.on, .tool.on, .dock-me, .avatar.in {
-  background: radial-gradient(120% 78% at 50% -6%, rgba(255, 255, 255, 0.38), rgba(255, 255, 255, 0) 62%), linear-gradient(180deg, rgb(var(--tint-a) / 0.5), rgb(var(--tint-b) / 0.4) 58%, rgb(var(--tint-b) / 0.52));
-  -webkit-backdrop-filter: blur(16px) saturate(190%); backdrop-filter: blur(16px) saturate(190%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.62), inset 0 -1px 0 rgb(var(--tint-a) / 0.3), inset 0 0 0 0.5px rgb(var(--tint-a) / 0.34), inset 0 -10px 16px -9px rgb(var(--tint-a) / 0.55), 0 10px 26px rgb(var(--tint-b) / 0.3), 0 2px 6px rgba(0, 0, 0, 0.14);
+  --g-filter: blur(2px) saturate(var(--g-sat)) brightness(var(--g-bri));
+  background: linear-gradient(180deg, rgb(var(--tint-a) / 0.58), rgb(var(--tint-b) / 0.5));
+  -webkit-backdrop-filter: var(--g-filter); backdrop-filter: var(--g-filter);
+  box-shadow: var(--g-shadow), 0 8px 22px rgb(var(--tint-b) / 0.3);
   color: rgb(var(--ink));
 }
 .pill.danger { color: var(--champagne); }
 
-/* 选中胶囊：淡淡的有色玻璃，边缘只留柔和的高光，不再有生硬的黑白描边 */
+/* 选中胶囊：很淡的有色清玻璃，边缘光影和别的玻璃同一套 */
 .gpill, .lens .gpill {
-  background: radial-gradient(120% 80% at 50% -8%, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0) 60%), linear-gradient(180deg, rgb(var(--tint-a) / 0.26), rgb(var(--tint-b) / 0.14) 55%, rgb(var(--tint-b) / 0.24));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), inset 0 -1px 0 rgb(var(--tint-a) / 0.22), inset 0 0 0 0.5px rgb(var(--tint-a) / 0.26), inset 0 -8px 13px -8px rgb(var(--tint-a) / 0.5), 0 6px 18px rgb(var(--tint-b) / 0.2), 0 2px 5px rgba(0, 0, 0, 0.12);
+  background: linear-gradient(180deg, rgb(var(--tint-a) / 0.24), rgb(var(--tint-b) / 0.16));
+  box-shadow: var(--g-shadow), 0 6px 18px rgb(var(--tint-b) / 0.2);
 }
 
 /* 配色里的强调文字统一成香槟色 */
@@ -571,8 +624,8 @@ main::-webkit-scrollbar { display: none; }
 /* 角上的小叉：一枚有色玻璃圆片，只是提示，整张卡片都能点 */
 .card-x { position: absolute; top: -7px; left: -7px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; color: rgb(var(--ink)); pointer-events: none; z-index: 4; animation: cell-pop 0.3s var(--spring);
   background: radial-gradient(120% 78% at 50% -6%, rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0) 62%), linear-gradient(180deg, rgb(var(--tint-a) / 0.75), rgb(var(--tint-b) / 0.8));
-  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), inset 0 0 0 0.5px rgb(var(--tint-a) / 0.4), 0 4px 12px rgba(0, 0, 0, 0.35); }
+  -webkit-backdrop-filter: blur(2px) saturate(1.6); backdrop-filter: blur(2px) saturate(1.6);
+  box-shadow: var(--g-shadow), 0 4px 12px rgba(0, 0, 0, 0.35); }
 
 .toast { position: absolute; left: 50%; top: calc(var(--safe-t) + 14px); z-index: 60; max-width: min(88%, 420px); padding: 11px 18px; border-radius: 999px; font-size: 14px; line-height: 1.35; text-align: center; pointer-events: none;
   translate: -50% -140%; opacity: 0; transition: translate 0.45s var(--spring), opacity 0.3s; }
@@ -590,7 +643,7 @@ html.tall .app { position: absolute; top: 0; left: 0; right: 0; bottom: auto; he
 .head-btn { width: 42px; height: 42px; color: rgb(var(--ink)); margin-bottom: 3px; }
 /* 选的时候要看得见后面的真背景，所以遮罩很淡、面板也更透 */
 .look-back .dim { background: rgba(4, 4, 8, 0.12); }
-.modal.look { background: linear-gradient(160deg, rgba(60, 60, 74, 0.5), rgba(22, 22, 30, 0.58)); padding-top: 18px; }
+.modal.look { padding-top: 18px; }
 .look-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
 .look-top .round-close { margin: 0; }
 .look-row { display: flex; gap: 12px; overflow-x: auto; margin: 0 -22px 20px; padding: 6px 22px 4px; scrollbar-width: none; scroll-snap-type: x proximity; }
@@ -621,15 +674,11 @@ html.tall .app { position: absolute; top: 0; left: 0; right: 0; bottom: auto; he
 .switch-row:active .switch.on::after { translate: 16px 0; }
 .look-thumb .ambient-veil { display: none; }
 .look-thumb .blob { animation-play-state: paused; }
-.modal.look { background: linear-gradient(160deg, rgba(56, 56, 70, 0.66), rgba(20, 20, 28, 0.74)); }
 .look .set-label { margin-bottom: 4px; }
 
 /* 右上角的账号头像：外面一圈无色玻璃环，里面是一枚有色玻璃 */
 .page-head { align-items: center; }
 .head-me { position: relative; flex: none; width: 46px; height: 46px; border-radius: 50%; padding: 4px; display: grid; color: rgb(var(--ink));
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.06));
-  -webkit-backdrop-filter: blur(16px) saturate(180%); backdrop-filter: blur(16px) saturate(180%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), inset 0 0 0 0.5px rgba(255, 255, 255, 0.22), 0 8px 20px rgba(0, 0, 0, 0.22);
   transition: scale 0.42s var(--spring), filter 0.25s; }
 .head-me:active { scale: 0.9; filter: brightness(1.12); transition-duration: 0.09s; }
 .head-me > span { border-radius: 50%; display: grid; place-items: center; font-size: 17px; font-weight: 700; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); }
@@ -679,25 +728,22 @@ html.tall .app { position: absolute; top: 0; left: 0; right: 0; bottom: auto; he
 .light [data-bg='ripple'] .b3 { background: repeating-radial-gradient(circle, transparent 0, transparent calc(var(--u) * 4.6), rgb(var(--tint-b) / 0.3) calc(var(--u) * 4.6), rgb(var(--amb-3) / 0.16) calc(var(--u) * 4.6 + 1.5px), transparent calc(var(--u) * 4.6 + 2.5px)); }
 .light .ambient-cover { opacity: 0.5; }
 
-.light .glass {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.42) 60%, rgba(255, 255, 255, 0.56));
-  box-shadow: inset 0 1px 0 #fff, inset 0 0 0 0.5px rgba(255, 255, 255, 0.9), 0 0 0 0.5px rgb(var(--ink) / 0.07), 0 14px 36px rgb(var(--ink) / 0.1);
-}
-.light .pill:not(.primary), .light .chip, .light .round:not(.on), .light .round-close, .light .search-box .clear, .light .head-me, .light .region {
+/* 亮色玻璃的材质在最上面（.light 那一组变量），这里只把字的阴影去掉；区号按钮不是玻璃，单独保留白瓷质感 */
+.light .pill, .light .chip, .light .round, .light .round-close, .light .search-box .clear, .light .head-me { text-shadow: none; }
+.light .region {
   background: radial-gradient(120% 78% at 50% -6%, #fff, rgba(255, 255, 255, 0) 62%), linear-gradient(180deg, rgba(255, 255, 255, 0.86), rgba(255, 255, 255, 0.55));
   box-shadow: inset 0 1px 0 #fff, inset 0 0 0 0.5px rgba(255, 255, 255, 0.9), 0 0 0 0.5px rgb(var(--ink) / 0.08), 0 6px 16px rgb(var(--ink) / 0.1);
   text-shadow: none;
 }
 /* 有色玻璃在亮底上要更饱满，白字才立得住 */
 .light .pill.primary, .light .round.on, .light .tool.on, .light .avatar.in, .light .auth-badge, .light .head-me.in > span, .light .card-x, .light .switch.on {
-  background: radial-gradient(120% 78% at 50% -6%, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0) 62%), linear-gradient(180deg, rgb(var(--tint-a)), rgb(var(--tint-b)));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), inset 0 0 0 0.5px rgb(var(--tint-b) / 0.5), 0 8px 20px rgb(var(--tint-b) / 0.32);
+  background: linear-gradient(180deg, rgb(var(--tint-a)), rgb(var(--tint-b)));
+  box-shadow: var(--g-shadow), 0 8px 20px rgb(var(--tint-b) / 0.32);
 }
 .light .gpill, .light.lens .gpill {
-  background: radial-gradient(120% 80% at 50% -8%, #fff, rgba(255, 255, 255, 0) 60%), linear-gradient(180deg, rgb(var(--tint-a) / 0.42), rgb(var(--tint-b) / 0.22) 55%, rgb(var(--tint-b) / 0.34));
-  box-shadow: inset 0 1px 0 #fff, inset 0 0 0 0.5px rgb(var(--tint-b) / 0.3), inset 0 -8px 13px -8px rgb(var(--tint-a) / 0.7), 0 6px 16px rgb(var(--tint-b) / 0.22);
+  background: linear-gradient(180deg, rgb(var(--tint-a) / 0.4), rgb(var(--tint-b) / 0.28));
+  box-shadow: var(--g-shadow), 0 6px 16px rgb(var(--tint-b) / 0.22);
 }
-.light .modal, .light .modal.look { background: linear-gradient(160deg, rgba(255, 255, 255, 0.86), rgba(250, 247, 252, 0.8)); }
 .light .dim { background: rgb(var(--ink) / 0.22); }
 .light .look-back .dim { background: rgb(var(--ink) / 0.05); }
 .light .phone-field, .light .pw-field, .light .code-cell:not(.filled), .light .switch:not(.on) {

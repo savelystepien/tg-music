@@ -7,7 +7,7 @@ import { PANEL_LENS, useLens } from './lens'
 
 function Bar({ children }: { children: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
-  useLens(ref, { ...PANEL_LENS, radius: 22, blur: 4 })
+  useLens(ref, { ...PANEL_LENS, radius: 22 })
   const { openSheet } = usePlayer.getState()
   return <div ref={ref} className="mini glass" data-origin="player" onClick={() => openSheet(true)} role="button" aria-label="打开播放页">{children}</div>
 }
