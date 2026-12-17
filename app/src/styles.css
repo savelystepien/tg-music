@@ -27,6 +27,11 @@
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 /* iOS 在横竖屏切换后会自动放大网页文字一档，锁成 100% 保持字号稳定 */
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+/* 整个网页不回弹：在迷你播放条、停靠栏这些列表外面的地方上下拖，iOS 会把整页拉起来，露出底下一条纯色边。
+   overscroll-behavior 对整页起作用要写在 html 上，写在 body 上不会传过去 */
+html { overscroll-behavior: none; }
+/* 万一还是露出来（老系统），底色也别是一条生硬的纯色：在背景底色里掺一点背景光的颜色，和背景接得上 */
+html { background-color: var(--amb-base, #07070c); background-color: color-mix(in srgb, var(--amb-base, #07070c) 80%, rgb(var(--amb-2, 42 60 150))); }
 html, body, #root { height: 100%; }
 body { margin: 0; background: var(--amb-base, #07070c); color: var(--text); overscroll-behavior: none; overflow: hidden; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }

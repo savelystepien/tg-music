@@ -69,7 +69,6 @@ function apply(l: Look) {
   const p = PALETTES.find((x) => x.id === l.palette) ?? PALETTES[0]
   const root = document.documentElement
   for (const [k, v] of Object.entries(paletteVars(p))) root.style.setProperty(k, v)
-  root.style.backgroundColor = p.base
   root.classList.toggle('light', !!p.light)
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', p.base)
 }
