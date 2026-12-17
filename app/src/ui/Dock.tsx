@@ -1,9 +1,9 @@
 // 底部居中的玻璃停靠栏：只放图标；鼠标悬停时光标下的图标放大，两侧图标跟着让位。
-// 选中胶囊是一块会折射的透镜，可以按住拖到别的图标上。
-import { useLook } from '../lib/theme'
+// 选中胶囊是一块会折射的透镜，可以按住拖到别的图标上：拖动时边缘散出彩虹，胶囊里的图标染成配色的强调色。
+import { PALETTES, useLook } from '../lib/theme'
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { useLiquidPill, type PillFrame } from './glass'
-import { DOCK_PILL_LENS, ICON_LENS, makeFilter, MIRROR, PANEL_LENS, useLens } from './lens'
+import { DOCK_PILL_LENS, ICON_LENS, makeFilter, MIRROR, PANEL_LENS, useLens, type LensFilter } from './lens'
 
 export interface DockItem { id: string; label: string; icon: ReactNode; badge?: boolean }
 
@@ -17,8 +17,9 @@ function hole(cx: number, cy: number, w: number, h: number) {
   return `path(evenodd,"M-999 -999H9999V999H-999Z M${f(x0 + r)} ${f(y0)}H${f(x1 - r)}${a}${f(x1)} ${f(y0 + r)}V${f(y1 - r)}${a}${f(x1 - r)} ${f(y1)}H${f(x0 + r)}${a}${f(x0)} ${f(y1 - r)}V${f(y0 + r)}${a}${f(x0 + r)} ${f(y0)}Z")`
 }
 
-/** 把停靠栏里的图标照原位拼成一张 SVG 图（白色），当作胶囊里透镜的内容 */
-function iconSheet(root: HTMLElement): string {
+/** 把停靠栏里的图标照原位拼成一张 SVG 图（图标用文字色），当作胶囊里透镜的内容。
+ *  亮色配色垫一层白底：深色图标的边缘要有亮光可以"散开"，彩虹边才出得来；胶囊也因此比底栏更白 */
+function iconSheet(root: HTMLElement, light: boolean): string {
   const box = root.getBoundingClientRect(), W = root.clientWidth, H = root.clientHeight
   const k = box.width / root.offsetWidth || 1
   const rel = (r: DOMRect) => ({ x: (r.left - box.left) / k - root.clientLeft, y: (r.top - box.top) / k - root.clientTop, w: r.width / k, h: r.height / k })
@@ -40,7 +41,7 @@ function iconSheet(root: HTMLElement): string {
     const badge = item.querySelector<HTMLElement>('.dock-badge')
     if (badge) { const r = rel(badge.getBoundingClientRect()); body += `<circle cx="${(r.x + r.w / 2).toFixed(2)}" cy="${(r.y + r.h / 2).toFixed(2)}" r="${(r.w / 2).toFixed(2)}" fill="#ee7590"/>` }
   }
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><defs><linearGradient id="me" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6c7b8"/><stop offset="1" stop-color="#d86282"/></linearGradient></defs>${body}</svg>`
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><defs><linearGradient id="me" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6c7b8"/><stop offset="1" stop-color="#d86282"/></linearGradient></defs>${light ? `<rect width="${W}" height="${H}" fill="#fff"/>` : ''}${body}</svg>`
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`
 }
 
@@ -51,42 +52,50 @@ export function Dock({ items, active, onPick }: { items: DockItem[]; active: str
   const list = useRef<HTMLDivElement>(null)
   const lensIn = useRef<HTMLElement>(null)
   const index = items.findIndex((i) => i.id === active)
+  const palette = useLook((l) => l.palette)
+  const scheme = PALETTES.find((p) => p.id === palette) ?? PALETTES[0]
+  // 胶囊里的图标染成配色的强调色；滤镜靠亮度分辨哪里是图标，所以要知道图标是浅色还是深色
+  const tint = { color: scheme.accent, ink: scheme.light ? 'dark' : 'light' } as const
 
-  // Safari / iPhone：胶囊每动一帧，里面的图跟着对齐，真实图标上的洞跟着走
+  const filter = useRef<LensFilter | null>(null)
   const onFrame = (f: PillFrame) => {
+    // 彩虹边跟着胶囊"浮起"走：静止时（lift = 1）很淡，按住拖动时（lift ≈ 1.2）拉满
+    const t = (f.lift - 1) / 0.2
+    pillLens.current?.spread(t)
+    filter.current?.spread(t)
+    if (!MIRROR) return
+    // Safari / iPhone：胶囊每动一帧，里面的图跟着对齐，真实图标上的洞跟着走
     const L = 1 + (f.lift - 1) * 1.9, h = (root.current?.clientHeight ?? 64) - PAD * 2
     if (lensIn.current) lensIn.current.style.backgroundPosition = `${(-f.left).toFixed(2)}px ${-PAD}px`
     if (list.current) { const v = hole(f.cx - PAD, h / 2, f.w * L - 1, h * L * f.sy - 1); list.current.style.setProperty('clip-path', v); list.current.style.setProperty('-webkit-clip-path', v) }
   }
-  const { handlers, dragging } = useLiquidPill(root, pill, active, onPick, 0, MIRROR ? { fixedWidth: true, onFrame } : {})
-  useLens(pill, DOCK_PILL_LENS)
+  const { handlers, dragging } = useLiquidPill(root, pill, active, onPick, 0, MIRROR ? { fixedWidth: true, onFrame } : { onFrame })
+  const pillLens = useLens(pill, { ...DOCK_PILL_LENS, tint }, [palette])
   useLens(bg, PANEL_LENS)
 
-  const filter = useRef<ReturnType<typeof makeFilter> | null>(null)
-  const palette = useLook((l) => l.palette)
   const signature = items.map((i) => `${i.id}${i.badge ? '!' : ''}${i.label}`).join('|') + palette
   useLayoutEffect(() => {
     if (!MIRROR || !root.current || !lensIn.current || !pill.current) return
     const draw = () => {
       if (!root.current || !lensIn.current) return
-      lensIn.current.style.backgroundImage = iconSheet(root.current)
+      lensIn.current.style.backgroundImage = iconSheet(root.current, !!scheme.light)
       lensIn.current.style.backgroundSize = `${root.current.clientWidth}px ${root.current.clientHeight}px`
       filter.current?.resize()
     }
     draw()
     window.addEventListener('resize', draw)
     return () => window.removeEventListener('resize', draw)
-  }, [signature])
+  }, [signature, scheme.light])
   useEffect(() => {
     if (!MIRROR || !pill.current || !lensIn.current) return
-    const f = makeFilter(pill.current, ICON_LENS, false)
+    const f = makeFilter(pill.current, { ...ICON_LENS, tint }, false)
     filter.current = f
     f.resize()
     const value = `url(#${f.id})`
     lensIn.current.style.setProperty('-webkit-filter', value)
     lensIn.current.style.setProperty('filter', value)
     return () => { f.remove(); filter.current = null }
-  }, [])
+  }, [palette]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const magnify = (clientX: number | null) => {
     const r = root.current
