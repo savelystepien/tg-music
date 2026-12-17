@@ -320,7 +320,8 @@ main::-webkit-scrollbar { display: none; }
 .dock-inner { touch-action: none; user-select: none; -webkit-user-select: none; }
 .dock-item { position: relative; z-index: 1; width: 76px; height: 52px; border-radius: 999px; display: grid; place-items: center; color: var(--text-2); transform: translateX(var(--dx, 0px)) scale(var(--s, 1)); transform-origin: 50% 100%; transition: transform 0.28s var(--smooth), color 0.25s; }
 .dock-inner.hovering .dock-item { transition: transform 0.08s linear, color 0.25s; }
-.dock-item.on { color: rgb(var(--ink)); }
+/* 选中的图标不另外变色：选中由胶囊里的强调色表示（见 lens.ts 的 tint）。
+   否则胶囊拖走以后，原来那个图标要等松手切页才变回来 */
 .dock-item:active .dock-icon { scale: 0.86; }
 .dock-icon { position: relative; display: grid; place-items: center; transition: scale 0.18s var(--spring); }
 .dock-me { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 14px; font-weight: 700; color: rgb(var(--ink)); background: linear-gradient(180deg, #ff7384, #f23d63); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5); }

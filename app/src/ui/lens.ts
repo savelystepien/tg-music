@@ -159,8 +159,11 @@ export function makeFilter(target: HTMLElement, o: LensOptions, box: boolean): L
     // 换色：按亮度挑出"图标"——深色配色里图标是亮的，亮色配色里图标是暗的。
     // 阈值很陡，只有接近图标颜色的像素才换色；玻璃本身和彩虹边都保持原样。
     const lum = o.tint.ink === 'light' ? '0.2126 0.7152 0.0722 0 0' : '-0.2126 -0.7152 -0.0722 0 1'
+    // 门槛：深色配色里，亮度 0.45 以下（玻璃）不换、0.8 以上（图标）全换；
+    // 亮色配色里，灰色图标压在白玻璃上只比玻璃暗一点，所以"比白暗 0.2 以上"就开始换、暗 0.4 全换
+    const [slope, intercept] = o.tint.ink === 'light' ? [2.857, -1.286] : [5, -1]
     const mask = el('feComponentTransfer', { in: 'lum', result: 'mask' })
-    mask.append(el('feFuncA', { type: 'linear', slope: 2.857, intercept: -1.286 }))
+    mask.append(el('feFuncA', { type: 'linear', slope, intercept }))
     filter.append(
       el('feColorMatrix', { in: last, type: 'matrix', values: `0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  ${lum}`, result: 'lum' }),
       mask,

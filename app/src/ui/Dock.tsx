@@ -10,6 +10,7 @@ export interface DockItem { id: string; label: string; icon: ReactNode; badge?: 
 const MAX = 0.46      // 最大放大量
 const REACH = 78      // 影响范围（像素）
 const PAD = 6         // 停靠栏内边距，也是胶囊离上下边的距离
+const SINK = 26       // 胶囊浮起时往下沉多少（乘 L - 1），和 styles.css 里 .dock-pill 的 translateY 一致
 
 /** 一个圆角矩形的洞：真实图标在胶囊底下不画，由胶囊里的那张图来显示 */
 function hole(cx: number, cy: number, w: number, h: number) {
@@ -66,7 +67,17 @@ export function Dock({ items, active, onPick }: { items: DockItem[]; active: str
     if (!MIRROR) return
     // Safari / iPhone：胶囊每动一帧，里面的图跟着对齐，真实图标上的洞跟着走
     const L = 1 + (f.lift - 1) * 1.9, h = (root.current?.clientHeight ?? 64) - PAD * 2
-    if (lensIn.current) lensIn.current.style.backgroundPosition = `${(-f.left).toFixed(2)}px ${-PAD}px`
+    if (lensIn.current && root.current) {
+      // 胶囊浮起、拉伸时整个被放大（transform: scale，以底边中点为原点），里面那张图标图也跟着被放大，
+      // 图标就对不准真实位置、看起来跟着手指走。所以反过来缩放、平移这张图：
+      // 胶囊里每一点显示的，永远是停靠栏里同一个位置上的图标——胶囊滑过去，图标不动。
+      const rest = 2 * (f.cx - f.left)               // fixedWidth：盒子宽度不变，拉伸全靠 --stx
+      const sx = L * (f.w / rest), sy = L * f.sy, ty = (L - 1) * SINK
+      const W = root.current.clientWidth, H = root.current.clientHeight
+      const s = lensIn.current.style
+      s.backgroundSize = `${(W / sx).toFixed(2)}px ${(H / sy).toFixed(2)}px`
+      s.backgroundPosition = `${(rest / 2 - (f.left + rest / 2) / sx).toFixed(2)}px ${(h - (PAD + ty + h) / sy).toFixed(2)}px`
+    }
     if (list.current) { const v = hole(f.cx - PAD, h / 2, f.w * L - 1, h * L * f.sy - 1); list.current.style.setProperty('clip-path', v); list.current.style.setProperty('-webkit-clip-path', v) }
   }
   const { handlers, dragging } = useLiquidPill(root, pill, active, onPick, 0, MIRROR ? { fixedWidth: true, onFrame } : { onFrame })
